@@ -215,6 +215,9 @@ function App() {
                     عالم الحموض <br />
                     <span>والقواعد</span>
                   </h1>
+                  <p className="hero-welcome-banner">
+                    أهلًا بكم يا أبطال الكيمياء! في «عالم الحموض والقواعد»، ستجرّبون بأنفسكم وتكتشفون كيف تساعدنا الكيمياء على فهم ما يحدث حولنا.
+                  </p>
                   <p className="hero-subtitle">رحلة تفاعلية في الكيمياء</p>
                   <p className="hero-description">
                     من أول سؤال إلى لحظة الاكتشاف،
@@ -222,7 +225,7 @@ function App() {
                     عِش الكيمياء بالتجربة والاستكشاف.
                   </p>
                   <p className="hero-author">
-                    إعداد المعلمة: <strong>إسراء أبو سعادة</strong>
+                    <strong>إعداد المعلم: عمر فرج الله</strong>
                   </p>
                   <div className="hero-actions">
                     <label className="student-label" htmlFor="student-name">
@@ -689,7 +692,7 @@ function App() {
         )}
       </main>
 
-      <footer>عالم الحموض والقواعد • إعداد المعلمة إسراء أبو سعادة • منصة تعليمية تفاعلية</footer>
+      <footer>عالم الحموض والقواعد • إعداد المعلم: عمر فرج الله • منصة تعليمية تفاعلية</footer>
 
       <Tutor
         name={name}

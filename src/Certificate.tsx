@@ -49,6 +49,8 @@ export function Certificate({
     window.setTimeout(() => document.body.classList.remove('printing-certificate'), 1500);
   }
 
+  const [previewSample, setPreviewSample] = React.useState(false);
+
   const formattedDate = record.certificateDate
     ? new Date(record.certificateDate).toLocaleDateString(isAr ? 'ar-AE' : 'en-US', {
         year: 'numeric',
@@ -65,6 +67,73 @@ export function Certificate({
 
   const displayName =
     studentName.trim() || (isAr ? 'طالبنا المبدع' : 'Valued Chemistry Student');
+
+  const certificateSheet = (isPreview: boolean) => (
+    <article className="certificate-sheet" id={isPreview ? undefined : 'printable-certificate'}>
+      <div className="cert-border-outer">
+        <div className="cert-border-inner">
+          {/* Decorative Lab Corner SVG Motifs */}
+          <svg className="cert-corner cert-corner-tl" viewBox="0 0 80 80" aria-hidden="true">
+            <path d="M28 12h24M34 12v18l-16 28c-2 4 1 10 6 10h32c5 0 8-6 6-10L46 30V12" fill="none" stroke="#0d9488" strokeWidth="2.5" strokeLinecap="round" />
+            <path d="M22 52h36l4 7c1 3-1 6-4 6H22c-3 0-5-3-4-6l4-7z" fill="#5eead4" opacity="0.45" />
+          </svg>
+          <svg className="cert-corner cert-corner-tr" viewBox="0 0 80 80" aria-hidden="true">
+            <circle cx="40" cy="40" r="24" fill="none" stroke="#0284c7" strokeWidth="2" strokeDasharray="5 4" />
+            <circle cx="40" cy="40" r="8" fill="#38bdf8" opacity="0.5" />
+            <text x="40" y="44" textAnchor="middle" fontSize="11" fontWeight="700" fill="#0f3e59">pH 7</text>
+          </svg>
+
+          <div className="cert-header-badge">
+            <Award size={20} aria-hidden="true" />
+            <span>{isAr ? 'عالم الحموض والقواعد' : 'World of Acids & Bases'}</span>
+          </div>
+
+          <h3 className="cert-main-title">
+            {isAr ? 'شهادة إتمام وتفوق علمي' : 'Certificate of Achievement'}
+          </h3>
+
+          {isPreview && (
+            <p className="cert-preview-tag">
+              {isAr ? 'نموذج معاينة — يُعتمد للطباعة بعد إكمال جميع المتطلبات' : 'Preview Mode — Official printing unlocks upon completion'}
+            </p>
+          )}
+
+          <p className="cert-lead">
+            {isAr
+              ? 'تُمنح هذه الشهادة بكل فخر واعتزاز إلى الطالب / الطالبة:'
+              : 'This certificate is proudly presented to:'}
+          </p>
+
+          <div className="cert-student-name">{displayName}</div>
+
+          <p className="cert-body-text">
+            {isAr
+              ? `تهانينا على إتمام جميع دروس «عالم الحموض والقواعد» الثمانية، وتنفيذ التجارب المخبرية الافتراضية الثلاث بنجاح، واجتياز التقويم العلمي بنسبة ${record.quizScore}%. نتمنى لك دوام التميز والشغف بالاكتشاف العلمي.`
+              : `Congratulations on completing all eight lessons of "World of Acids & Bases", successfully performing the three virtual chemistry laboratory experiments, and passing the science assessment with ${record.quizScore}%. Keep exploring and discovering!`}
+          </p>
+
+          <div className="cert-visual-row">
+            <LabCharacter variant="celebrate" mood="celebrate" lang={lang} className="cert-character" />
+          </div>
+
+          <div className="cert-footer-grid">
+            <div className="cert-meta-block">
+              <span>{isAr ? 'تاريخ الإتمام' : 'Completion Date'}</span>
+              <strong>{formattedDate}</strong>
+            </div>
+            <div className="cert-seal" aria-hidden="true">
+              <span>pH 0–14</span>
+              <small>{isAr ? 'مختبر معتمد' : 'Verified Lab'}</small>
+            </div>
+            <div className="cert-meta-block">
+              <span>{isAr ? 'التوقيع والإشراف' : 'Prepared By'}</span>
+              <strong>{isAr ? 'إعداد المعلم: عمر فرج الله' : 'Prepared by Teacher: Omar Farajallah'}</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+    </article>
+  );
 
   return (
     <section className="certificate-section" dir={isAr ? 'rtl' : 'ltr'} aria-label={isAr ? 'شهادة الإتمام' : 'Completion Certificate'}>
@@ -165,6 +234,20 @@ export function Certificate({
               </div>
             </li>
           </ul>
+
+          <div className="cert-preview-toggle-row">
+            <button type="button" onClick={() => setPreviewSample(v => !v)}>
+              {previewSample
+                ? isAr
+                  ? 'إخفاء معاينة نموذج الشهادة'
+                  : 'Hide Certificate Preview'
+                : isAr
+                  ? 'معاينة نموذج الشهادة'
+                  : 'Preview Certificate Template'}
+            </button>
+          </div>
+
+          {previewSample && <div className="cert-preview-wrap">{certificateSheet(true)}</div>}
         </div>
       ) : (
         <div className="certificate-unlocked-wrap">
@@ -180,64 +263,7 @@ export function Certificate({
             </small>
           </div>
 
-          <article className="certificate-sheet" id="printable-certificate">
-            <div className="cert-border-outer">
-              <div className="cert-border-inner">
-                {/* Decorative Lab Corner SVG Motifs */}
-                <svg className="cert-corner cert-corner-tl" viewBox="0 0 80 80" aria-hidden="true">
-                  <path d="M28 12h24M34 12v18l-16 28c-2 4 1 10 6 10h32c5 0 8-6 6-10L46 30V12" fill="none" stroke="#0d9488" strokeWidth="2.5" strokeLinecap="round" />
-                  <path d="M22 52h36l4 7c1 3-1 6-4 6H22c-3 0-5-3-4-6l4-7z" fill="#5eead4" opacity="0.45" />
-                </svg>
-                <svg className="cert-corner cert-corner-tr" viewBox="0 0 80 80" aria-hidden="true">
-                  <circle cx="40" cy="40" r="24" fill="none" stroke="#0284c7" strokeWidth="2" strokeDasharray="5 4" />
-                  <circle cx="40" cy="40" r="8" fill="#38bdf8" opacity="0.5" />
-                  <text x="40" y="44" textAnchor="middle" fontSize="11" fontWeight="700" fill="#0f3e59">pH 7</text>
-                </svg>
-
-                <div className="cert-header-badge">
-                  <Award size={20} aria-hidden="true" />
-                  <span>{isAr ? 'عالم الحموض والقواعد' : 'World of Acids & Bases'}</span>
-                </div>
-
-                <h3 className="cert-main-title">
-                  {isAr ? 'شهادة إتمام وتفوق علمي' : 'Certificate of Achievement'}
-                </h3>
-
-                <p className="cert-lead">
-                  {isAr
-                    ? 'تُمنح هذه الشهادة بكل فخر واعتزاز إلى الطالب / الطالبة:'
-                    : 'This certificate is proudly presented to:'}
-                </p>
-
-                <div className="cert-student-name">{displayName}</div>
-
-                <p className="cert-body-text">
-                  {isAr
-                    ? `تهانينا على إتمام جميع دروس «عالم الحموض والقواعد» الثمانية، وتنفيذ التجارب المخبرية الافتراضية الثلاث بنجاح، واجتياز التقويم العلمي بنسبة ${record.quizScore}%. نتمنى لك دوام التميز والشغف بالاكتشاف العلمي.`
-                    : `Congratulations on completing all eight lessons of "World of Acids & Bases", successfully performing the three virtual chemistry laboratory experiments, and passing the science assessment with ${record.quizScore}%. Keep exploring and discovering!`}
-                </p>
-
-                <div className="cert-visual-row">
-                  <LabCharacter variant="celebrate" mood="celebrate" lang={lang} className="cert-character" />
-                </div>
-
-                <div className="cert-footer-grid">
-                  <div className="cert-meta-block">
-                    <span>{isAr ? 'تاريخ الإتمام' : 'Completion Date'}</span>
-                    <strong>{formattedDate}</strong>
-                  </div>
-                  <div className="cert-seal" aria-hidden="true">
-                    <span>pH 0–14</span>
-                    <small>{isAr ? 'مختبر معتمد' : 'Verified Lab'}</small>
-                  </div>
-                  <div className="cert-meta-block">
-                    <span>{isAr ? 'الإشراف التربوي' : 'Prepared By'}</span>
-                    <strong>{isAr ? 'إعداد المعلمة إسراء أبو سعادة' : 'Prepared by Teacher: Israa Abu Saada'}</strong>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </article>
+          {certificateSheet(false)}
         </div>
       )}
     </section>

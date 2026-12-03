@@ -219,6 +219,23 @@ main{max-width:1240px;margin:auto;padding:30px 20px;min-height:78vh}
 .dark .hero h1{color:#ffffff;text-shadow:0 3px 22px #0006}
 .hero h1>span{color:#0d9488}
 .dark .hero h1>span{color:#8af1e6}
+.hero-welcome-banner{
+  margin:10px 0 14px;
+  padding:12px 16px;
+  border-radius:14px;
+  border-inline-start:4px solid #0d9488;
+  background:rgba(255,255,255,.88);
+  color:#0f2942;
+  font-size:clamp(14.5px,1.55vw,16.5px);
+  line-height:1.85;
+  font-weight:700;
+  box-shadow:0 6px 18px rgba(14,116,144,.08);
+}
+.dark .hero-welcome-banner{
+  background:rgba(15,35,62,.82);
+  color:#eaf6ff;
+  border-inline-start-color:#6df3d6;
+}
 .hero-subtitle{font-size:clamp(18px,2.2vw,25px);margin:0 0 12px;color:#0369a1;font-weight:700}
 .dark .hero-subtitle{color:#e4e7ff}
 .hero-description{font-size:15px;line-height:1.9;color:#335370;margin:0 0 14px}
@@ -371,6 +388,9 @@ input,select{padding:11px 13px;border:1px solid #a8cde0;border-radius:10px;font:
 .cert-checklist li.done{border-color:#6ee7b7;background:#ecfdf5;color:#065f46}
 .dark .cert-checklist li.done{background:#133834;color:#a7f3d0}
 .cert-checklist li small{display:block;margin-top:3px;font-size:12px;opacity:.85}
+.cert-preview-toggle-row{margin-top:16px;display:flex;justify-content:flex-start}
+.cert-preview-wrap{margin-top:16px;opacity:.96}
+.cert-preview-tag{display:inline-block;margin:6px 0 8px;padding:4px 12px;border-radius:999px;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;font-size:12px;font-weight:700}
 
 .certificate-actions-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:18px}
 .cert-print-btn{display:inline-flex;align-items:center;gap:8px}

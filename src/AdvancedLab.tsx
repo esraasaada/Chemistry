@@ -1110,7 +1110,7 @@ export default function AdvancedLab({
         <p>
           {t('الطالب:', 'Student:')} {student || t('زائر (لم يُدخل الاسم في الصفحة الرئيسية)', 'Guest')}
         </p>
-        <p>{t('إعداد المعلمة: إسراء أبو سعادة', 'Prepared by Teacher: Israa Abu Saada')}</p>
+        <p>{t('إعداد المعلم: عمر فرج الله', 'Prepared by Teacher: Omar Farajallah')}</p>
         <p>
           {t('التاريخ:', 'Date:')} {new Date().toLocaleString(isAr ? 'ar' : 'en-US', { timeZone: 'Asia/Dubai' })}
         </p>
