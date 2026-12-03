@@ -8,7 +8,7 @@ export interface Preferences {
   rate: number;
   language: 'ar' | 'en';
 }
-export const defaults: Preferences = {started:false,useName:true,voice:true,effects:true,avatar:true,rate:1,language:'ar'};
+export const defaults: Preferences = {started:false,useName:true,voice:true,effects:true,avatar:true,rate:0.9,language:'ar'};
 export type Progress = Record<string, { correct: boolean; misses: number }>;
 const settingsKey = 'chemistry-tutor-settings-v1';
 const progressKey = 'chemistry-tutor-progress-v1';

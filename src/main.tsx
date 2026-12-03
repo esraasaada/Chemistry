@@ -2,6 +2,8 @@ import Tutor, {TutorProgress, useTutorProfile} from "./Tutor";
 import type {TutorLink} from "./Tutor";
 import type {LabSnapshot} from "./tutorLab";
 import AdvancedLab,{LabProgress} from "./AdvancedLab";
+import {useTutorVoice, stopAllSpeech} from "./tutorVoice";
+import {Pause, Play, Square, Volume2} from "lucide-react";
 import React,{useState,useEffect} from "react";import{createRoot}from"react-dom/client";import{LineChart,Line,XAxis,YAxis,CartesianGrid,Tooltip,ResponsiveContainer}from"recharts";import{solutions,phStrong,mixStrong,indicatorColor,equivalenceMl}from"./chemistry";import "./style.css";import heroImage from "./assets/chemistry-lab.webp";
 const lessons=[
 ["مقدمة في الحموض والقواعد","الحمض يمنح أيونات الهيدروجين في الماء، والقاعدة تزيد أيونات الهيدروكسيد وفق نموذج أرهينيوس. لا تتذوق مواد المختبر مطلقاً.","كيف يختلف عصير الليمون عن الصابون؟","صنّف الليمون والصابون والماء","ابحث عن مواد منزلية وناقش سلامة التعامل معها"],

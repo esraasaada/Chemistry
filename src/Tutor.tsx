@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bot, FlaskConical, GraduationCap, MessageCircle, Mic, Settings2, Sparkles, Volume2, X } from 'lucide-react';
+import { Bot, FlaskConical, GraduationCap, MessageCircle, Mic, Pause, Play, Settings2, Sparkles, Square, Volume2, X } from 'lucide-react';
 import { bank, isCorrect, normalize, solutionFor, topics, tr } from './tutorScience';
 import type { Copy, Question } from './tutorScience';
 import { readPreferences, readProgress, record, savePreferences, saveProgress } from './tutorProgress';
@@ -88,6 +88,7 @@ export default function Tutor({name, setName, lesson, page, lab, request, naviga
   const [report, setReport] = useState('');
   const [labHint, setLabHint] = useState(false);
   const [labCheck, setLabCheck] = useState('');
+  const [voiceTried, setVoiceTried] = useState(false);
   const lastNamedAnswer = useRef(-3);
   const answerCount = useRef(0);
   const log = useRef<HTMLDivElement>(null);
@@ -108,7 +109,8 @@ export default function Tutor({name, setName, lesson, page, lab, request, naviga
   useEffect(() => {
     setConversationTopic(lesson);
     setReading(-1);
-    audio.stop();
+    setVoiceTried(false);
+    if (audio.activeId?.startsWith('tutor-')) audio.stop();
   }, [lesson, page]);
   useEffect(() => {
     if (!request) return;
@@ -145,9 +147,12 @@ export default function Tutor({name, setName, lesson, page, lab, request, naviga
   function setting<K extends keyof Preferences>(key: K, value: Preferences[K]) {
     setPreferences({...preferences, [key]:value});
   }
+  function speakById(id: string, parts: string[], done?: () => void, highlight?: (index: number) => void) {
+    setVoiceTried(true);
+    audio.speak(parts, done, highlight, id);
+  }
   function reply(text: string, student?: string) {
     setMessages(old => [...old, ...(student ? [{role:'student' as const,text:student}] : []), {role:'tutor' as const,text}].slice(-24));
-    audio.speak([text]);
   }
   function selectMode(next: Mode) {
     audio.stop();
@@ -174,7 +179,6 @@ export default function Tutor({name, setName, lesson, page, lab, request, naviga
       `Hello${student && preferences.useName ? ', ' + student : ''}! I’m your science tutor. Ready to explore acids and bases together?`);
     setMessages([{role:'tutor',text:greeting}]);
     setWelcome(2);
-    audio.speak([greeting]);
   }
   function chooseStart(next: Mode, destination?: string) {
     dismissWelcome();
@@ -184,8 +188,8 @@ export default function Tutor({name, setName, lesson, page, lab, request, naviga
   }
   function startLesson() {
     setFinished(false);
-    audio.speak(explanation, () => setFinished(true), setReading);
-    if (!voice || !audio.synthesis) setFinished(true);
+    speakById('tutor-lesson', explanation, () => setFinished(true), setReading);
+    if (!audio.synthesis || (language === 'ar' && audio.voiceStatus !== 'ready')) setFinished(true);
   }
   function ask(raw: string) {
     const value = normalize(raw);
@@ -240,7 +244,6 @@ export default function Tutor({name, setName, lesson, page, lab, request, naviga
     setInput('');
     setMessages([]);
     setCelebrate(false);
-    audio.speak([copy(next.prompt)]);
   }
   function grade(answer: string) {
     if (!question || resolved) return;
@@ -278,12 +281,6 @@ export default function Tutor({name, setName, lesson, page, lab, request, naviga
     setInput('');
     if (mode === 'quiz') grade(value); else ask(value);
   }
-  useEffect(() => {
-    if (mode !== 'lab' || !open || !lab?.measured || prediction?.key !== labKey || (lab.mode === 'titrate' && lab.added !== 0)) return;
-    audio.speak([prediction.value === lab.classification ?
-      t(`أحسنت${named}! القراءة تؤيد توقعك.`, `Well done${named}! The reading supports your prediction.`) :
-      t('قارن القراءة بالعدد 7، وفكّر في الأيون المتبقي.','Compare the reading to 7 and consider which ion remains in excess.')]);
-  }, [lab?.measured, lab?.added]);
   const canType = mode === 'ask' || (mode === 'quiz' && question && !resolved);
   const measured = lab?.measured;
   const labInstruction = copy(labGuide(lab));
@@ -291,7 +288,6 @@ export default function Tutor({name, setName, lesson, page, lab, request, naviga
     const feedback = hydroxide ? t('أحسنت! بعد التكافؤ تبقى أيونات OH⁻ من القاعدة المضافة.', 'Well done! Beyond equivalence, OH⁻ from the added base remains in excess.') :
       t('تذكّر أن الحمض استُهلك عند التكافؤ. أي أيون تضيفه السحاحة؟', 'The acid was consumed at equivalence. Which ion does the burette add?');
     setLabCheck(feedback);
-    audio.speak([feedback]);
   }
 
   return <>
@@ -342,8 +338,19 @@ export default function Tutor({name, setName, lesson, page, lab, request, naviga
           <h3>{copy(activeTopic.title)}</h3>
           <label>{t('مستوى الشرح','Explanation level')}<select value={advanced ? 'advanced' : 'simple'} onChange={e => {audio.stop();setReading(-1);setFinished(false);setAdvanced(e.target.value === 'advanced');}}><option value="simple">{t('مبسّط','Simple')}</option><option value="advanced">{t('متقدم','Advanced')}</option></select></label>
           {explanation.map((part,i) => <p key={part} className={reading === i && (audio.status === 'speaking' || audio.status === 'paused') ? 'tutor-reading' : ''}>{part}</p>)}
-          <button className="tutor-solid" onClick={startLesson}>{finished ? t('أعد الشرح','Explain again') : t('استمع إلى الشرح','Listen to the lesson')}</button>
-          {finished && <button onClick={() => {selectMode('quiz');nextQuestion(1,lesson);}}>{t('تحقق من فهمك','Check your understanding')}</button>}
+          <div className="tutor-actions">
+            {audio.activeId === 'tutor-lesson' && (audio.status === 'speaking' || audio.status === 'paused') ? <>
+              <button type="button" className="tutor-solid" onClick={audio.pause}>
+                {audio.status === 'paused' ? <><Play size={15} aria-hidden="true"/> {t('استئناف','Resume')}</> : <><Pause size={15} aria-hidden="true"/> {t('إيقاف مؤقت','Pause')}</>}
+              </button>
+              <button type="button" onClick={() => {audio.stop();setReading(-1);}}><Square size={14} aria-hidden="true"/> {t('إيقاف','Stop')}</button>
+            </> : (
+              <button type="button" className="tutor-solid" onClick={startLesson}>
+                <Volume2 size={16} aria-hidden="true"/> {finished ? t('أعد الشرح','Explain again') : t('استمع للشرح','Listen to the lesson')}
+              </button>
+            )}
+            {finished && <button type="button" onClick={() => {selectMode('quiz');nextQuestion(1,lesson);}}>{t('تحقق من فهمك','Check your understanding')}</button>}
+          </div>
         </>}
         {mode === 'quiz' && <>
           <div className="tutor-controls">
@@ -354,6 +361,18 @@ export default function Tutor({name, setName, lesson, page, lab, request, naviga
             <div className="tutor-context">{copy(question.type)} · DOK {question.level} · {copy(topics[question.topic].title)}</div>
             {question.level !== level && <small>{t('هذا أقرب مستوى متاح في بنك هذا الموضوع.','This is the closest available level for this topic.')}</small>}
             <h3>{copy(question.prompt)}</h3>
+            <div className="tutor-reply-actions">
+              {audio.activeId === 'tutor-quiz-q' && (audio.status === 'speaking' || audio.status === 'paused') ? <>
+                <button type="button" className="tutor-listen-btn active" onClick={audio.pause}>
+                  {audio.status === 'paused' ? <><Play size={14} aria-hidden="true"/> {t('استئناف','Resume')}</> : <><Pause size={14} aria-hidden="true"/> {t('إيقاف مؤقت','Pause')}</>}
+                </button>
+                <button type="button" className="tutor-listen-btn" onClick={audio.stop}><Square size={13} aria-hidden="true"/> {t('إيقاف','Stop')}</button>
+              </> : (
+                <button type="button" className="tutor-listen-btn" onClick={() => speakById('tutor-quiz-q', [copy(question.prompt)])}>
+                  <Volume2 size={15} aria-hidden="true"/> {t('استمع للسؤال','Listen to question')}
+                </button>
+              )}
+            </div>
             {!resolved && <div className="tutor-actions">
               {question.choices?.map(choice => <button key={choice[0]} onClick={() => grade(copy(choice))}>{copy(choice)}</button>)}
               <button onClick={() => reply(copy(question.hint))}>{t('تلميح','Hint')}</button>
@@ -363,46 +382,96 @@ export default function Tutor({name, setName, lesson, page, lab, request, naviga
         {mode === 'lab' && <>
           <h3>{t('رفيق المختبر','Lab companion')}</h3>
           <p>{labInstruction}</p>
-          {page !== 'المختبر' && <button onClick={() => navigate('المختبر')}>{t('ادخل المختبر','Enter the lab')}</button>}
-          <button onClick={() => audio.speak([labInstruction])}>{t('اقرأ التعليمات','Read instructions')}</button>
+          <div className="tutor-actions">
+            {page !== 'المختبر' && <button type="button" onClick={() => navigate('المختبر')}>{t('ادخل المختبر','Enter the lab')}</button>}
+            <button type="button" onClick={() => speakById('tutor-lab-guide', [labInstruction])}><Volume2 size={15} aria-hidden="true"/> {t('اقرأ التعليمات','Read instructions')}</button>
+          </div>
           {lab?.valid && !measured && <>
             <p>{t('توقّع تصنيف المحلول عند أول قراءة.','Predict the solution classification at the first reading.')}</p>
-            <div className="tutor-actions">{[['حمضي','Acidic'],['متعادل','Neutral'],['قاعدي','Basic']].map(([ar,en]) => <button key={ar} aria-pressed={prediction?.value === ar} onClick={() => {
-              setPrediction({key:labKey,value:ar});
-              audio.speak([t('سجّلت توقعك. شغّل القياس للمقارنة.','Prediction recorded. Take the measurement to compare.')]);
-            }}>{t(ar,en)}</button>)}</div>
+            <div className="tutor-actions">{[['حمضي','Acidic'],['متعادل','Neutral'],['قاعدي','Basic']].map(([ar,en]) => <button key={ar} aria-pressed={prediction?.value === ar} onClick={() => setPrediction({key:labKey,value:ar})}>{t(ar,en)}</button>)}</div>
           </>}
           {lab && measured && <>
             <p>{copy(labObservation(lab))}</p>
             {prediction?.key === labKey && (lab.mode !== 'titrate' || lab.added === 0) && <p role="status">{prediction.value === lab.classification ?
               t(`أحسنت${named}! القراءة تؤيد توقعك.`,`Well done${named}! The reading supports your prediction.`) :
               t('قارن القراءة بالعدد 7، وراجع أي الأيونات بقيت في الوسط.','Compare the reading to 7 and consider which ions remain in excess.')}</p>}
-            <button onClick={() => {setLabHint(true);audio.speak([copy(labObservation(lab)),copy(topics[lab.mode === 'measure' ? 2 : lab.mode === 'neutral' ? 5 : 6].detail)]);}}>{t('فسّر القراءة','Explain the reading')}</button>
+            <button type="button" onClick={() => {setLabHint(true);speakById('tutor-lab-explain', [copy(labObservation(lab)),copy(topics[lab.mode === 'measure' ? 2 : lab.mode === 'neutral' ? 5 : 6].detail)]);}}><Volume2 size={15} aria-hidden="true"/> {t('فسّر القراءة','Explain the reading')}</button>
             {labHint && <p>{copy(topics[lab.mode === 'measure' ? 2 : lab.mode === 'neutral' ? 5 : 6].detail)}</p>}
             {lab.mode === 'titrate' && <>
               <p>{t('لو أضفت مزيداً من القاعدة بعد التكافؤ، ما الأيون الزائد؟','If you add more base beyond equivalence, which ion will be in excess?')}</p>
               <div className="tutor-actions">
-                <button onClick={() => checkTitration(true)}><bdi>OH⁻</bdi></button>
-                <button onClick={() => checkTitration(false)}><bdi>H₃O⁺</bdi></button>
+                <button type="button" onClick={() => checkTitration(true)}><bdi>OH⁻</bdi></button>
+                <button type="button" onClick={() => checkTitration(false)}><bdi>H₃O⁺</bdi></button>
               </div>
-              {labCheck && <p role="status">{labCheck}</p>}
+              {labCheck && <>
+                <p role="status">{labCheck}</p>
+                <div className="tutor-reply-actions">
+                  <button type="button" className="tutor-listen-btn" onClick={() => speakById('tutor-lab-check', [labCheck])}>
+                    <Volume2 size={15} aria-hidden="true"/> {t('استمع للإجابة','Listen to answer')}
+                  </button>
+                </div>
+              </>}
             </>}
-            {lab.ready && <button onClick={() => {
+            {lab.ready && <button type="button" onClick={() => {
               const text = [t('تقرير التجربة','Experiment report'), copy(labObservation(lab)),
                 lab.mode !== 'measure' ? lab.equation : '',
                 lab.mode === 'titrate' ? t(`حجم التكافؤ النظري ${lab.eq.toFixed(2)} مل.`,`Theoretical equivalence volume: ${lab.eq.toFixed(2)} mL.`) : '',
                 prediction ? t(`التوقع المسجل: ${prediction.value}.`,`Recorded prediction: ${prediction.value === 'حمضي' ? 'acidic' : prediction.value === 'قاعدي' ? 'basic' : 'neutral'}.`) : ''].filter(Boolean).join('\n');
               setReport(text);
-              audio.speak([text]);
+              speakById('tutor-lab-report', [text]);
             }}>{t('أنشئ تقرير التجربة','Create experiment report')}</button>}
             {report && <pre className="tutor-report">{report}</pre>}
           </>}
         </>}
         {(mode === 'ask' || mode === 'quiz') && <div className="tutor-log" role="log" ref={log}>
-          {mode === 'ask' && messages.length === 0 && <p className="tutor-bubble">{t('اسألني عن الدرس، أو اطلب مثالاً أو شرحاً أبسط.','Ask about the lesson, or request an example or a simpler explanation.')}</p>}
-          {messages.map((message,i) => <div className={`tutor-bubble ${message.role}`} key={i}><span dir="auto">{message.text}</span>
-            {message.role === 'tutor' && voice && audio.synthesis && <button aria-label={t('اقرأ الرسالة','Read message')} onClick={() => audio.speak([message.text])}><Volume2 size={15}/></button>}
-          </div>)}
+          {mode === 'ask' && messages.length === 0 && (() => {
+            const introText = t('اسألني عن الدرس، أو اطلب مثالاً أو شرحاً أبسط.','Ask about the lesson, or request an example or a simpler explanation.');
+            const isIntroActive = audio.activeId === 'tutor-intro' && (audio.status === 'speaking' || audio.status === 'paused');
+            return (
+              <div className="tutor-msg tutor">
+                <p className="tutor-bubble">{introText}</p>
+                <div className="tutor-reply-actions">
+                  {!isIntroActive ? (
+                    <button type="button" className="tutor-listen-btn" onClick={() => speakById('tutor-intro', [introText])}>
+                      <Volume2 size={15} aria-hidden="true"/> {t('استمع للإجابة','Listen to answer')}
+                    </button>
+                  ) : <>
+                    <button type="button" className="tutor-listen-btn active" onClick={audio.pause}>
+                      {audio.status === 'paused' ? <><Play size={14} aria-hidden="true"/> {t('استئناف','Resume')}</> : <><Pause size={14} aria-hidden="true"/> {t('إيقاف مؤقت','Pause')}</>}
+                    </button>
+                    <button type="button" className="tutor-listen-btn" onClick={audio.stop}>
+                      <Square size={13} aria-hidden="true"/> {t('إيقاف','Stop')}
+                    </button>
+                  </>}
+                </div>
+              </div>
+            );
+          })()}
+          {messages.map((message,i) => {
+            const msgId = `tutor-msg-${i}`;
+            const isThisActive = audio.activeId === msgId && (audio.status === 'speaking' || audio.status === 'paused');
+            return (
+              <div className={`tutor-msg ${message.role}`} key={i}>
+                <div className={`tutor-bubble ${message.role}`}><span dir="auto">{message.text}</span></div>
+                {message.role === 'tutor' && (
+                  <div className="tutor-reply-actions">
+                    {!isThisActive ? (
+                      <button type="button" className="tutor-listen-btn" onClick={() => speakById(msgId, [message.text])}>
+                        <Volume2 size={15} aria-hidden="true"/> {t('استمع للإجابة','Listen to answer')}
+                      </button>
+                    ) : <>
+                      <button type="button" className="tutor-listen-btn active" onClick={audio.pause}>
+                        {audio.status === 'paused' ? <><Play size={14} aria-hidden="true"/> {t('استئناف','Resume')}</> : <><Pause size={14} aria-hidden="true"/> {t('إيقاف مؤقت','Pause')}</>}
+                      </button>
+                      <button type="button" className="tutor-listen-btn" onClick={audio.stop}>
+                        <Square size={13} aria-hidden="true"/> {t('إيقاف','Stop')}
+                      </button>
+                    </>}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>}
         {mode === 'quiz' && celebrate && preferences.effects && <div className="tutor-stars" aria-hidden="true">✦ ✧ ✦</div>}
         {mode === 'quiz' && resolved && <div className="tutor-actions">
@@ -416,14 +485,26 @@ export default function Tutor({name, setName, lesson, page, lab, request, naviga
         <button className="tutor-solid" disabled={!input.trim()}>{t('إرسال','Send')}</button>
       </form>}
       <div className="tutor-audio">
-        <small role="status" className={`tutor-voice-status ${audio.status}`}>{audio.failed ? t('تعذّر استخدام الصوت. يمكنك المتابعة بالكتابة.','Audio unavailable. You can continue by typing.') :
-          audio.status === 'listening' ? t('جاري الاستماع…','Listening…') : audio.status === 'speaking' ? t('جاري التحدث…','Speaking…') :
-          audio.status === 'paused' ? t('الصوت متوقف مؤقتاً','Audio paused') : !audio.recognition && canType ? t('الكتابة متاحة · الميكروفون غير مدعوم','Typing available · microphone unsupported') : ''}</small>
-        {voice && audio.synthesis && <>
-          <button onClick={() => {audio.stop();setReading(-1);}}>{t('إيقاف','Stop')}</button>
-          <button disabled={!['speaking','paused'].includes(audio.status)} onClick={audio.pause}>{audio.status === 'paused' ? t('استئناف','Resume') : t('إيقاف مؤقت','Pause')}</button>
-          <button onClick={audio.replay}>{t('إعادة','Replay')}</button>
-          <label>{t('السرعة','Rate')} <select value={rate} onChange={e => setting('rate',+e.target.value)}>{[0.75,1,1.25,1.5].map(n => <option key={n} value={n}>{n}×</option>)}</select></label>
+        <small role="status" className={`tutor-voice-status ${audio.status}`}>
+          {((language === 'ar' && audio.voiceStatus !== 'ready') || (voiceTried && audio.failed)) && audio.voiceNotice
+            ? audio.voiceNotice
+            : audio.failed
+              ? t('تعذّر استخدام الصوت. يمكنك المتابعة بالكتابة.','Audio unavailable. You can continue by typing.')
+              : audio.status === 'listening'
+                ? t('جاري الاستماع…','Listening…')
+                : audio.status === 'speaking'
+                  ? t('جاري التحدث…','Speaking…')
+                  : audio.status === 'paused'
+                    ? t('الصوت متوقف مؤقتاً','Audio paused')
+                    : !audio.recognition && canType
+                      ? t('الكتابة متاحة · الميكروفون غير مدعوم','Typing available · microphone unsupported')
+                      : ''}
+        </small>
+        {audio.synthesis && <>
+          <button type="button" onClick={() => {audio.stop();setReading(-1);}}>{t('إيقاف','Stop')}</button>
+          <button type="button" disabled={!['speaking','paused'].includes(audio.status)} onClick={audio.pause}>{audio.status === 'paused' ? t('استئناف','Resume') : t('إيقاف مؤقت','Pause')}</button>
+          <button type="button" onClick={() => {setVoiceTried(true);audio.replay();}}>{t('إعادة','Replay')}</button>
+          <label>{t('السرعة','Rate')} <select value={rate} onChange={e => setting('rate',+e.target.value)}>{[0.75,0.9,1,1.15,1.25].map(n => <option key={n} value={n}>{n}×</option>)}</select></label>
         </>}
       </div>
     </aside>}

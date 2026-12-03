@@ -25,10 +25,15 @@
 .tutor-body h3 {font-size:1.05rem;margin:.25rem 0 .6rem}
 .tutor-body p,.tutor-welcome p {font-size:.9rem;color:var(--tutor-muted);margin:.4rem 0 .65rem}
 .tutor-context {font-size:.75rem;color:var(--tutor-accent);margin-bottom:.45rem}
-.tutor-log {display:grid;gap:.4rem;max-height:15rem;overflow:auto;overscroll-behavior:contain;margin-top:.45rem}
+.tutor-log {display:grid;gap:.65rem;max-height:15rem;overflow:auto;overscroll-behavior:contain;margin-top:.45rem}
+.tutor-msg {display:grid;gap:.35rem;justify-items:start}
+.tutor-msg.student {justify-items:end}
 .tutor-bubble,.tutor-body p.tutor-bubble {display:flex;align-items:center;gap:.5rem;justify-self:start;max-width:94%;padding:.55rem .7rem;margin:0;background:var(--tutor-surface);border-radius:.8rem;font-size:.85rem;color:var(--tutor-text);overflow-wrap:anywhere}
 .tutor-bubble.student {justify-self:end;background:#205350}
 .tutor-bubble button {min-height:32px}
+.tutor-reply-actions {display:flex;align-items:center;gap:.35rem;flex-wrap:wrap;margin:.2rem 0}
+.tutor-panel .tutor-listen-btn {min-height:30px;padding:.24rem .6rem;font-size:.76rem;border-radius:.55rem;background:#162943;color:var(--tutor-accent);border-color:#2e5171}
+.tutor-panel .tutor-listen-btn.active {background:#214943;border-color:var(--tutor-accent);color:var(--tutor-text)}
 .tutor-form,.tutor-audio,.tutor-controls,.tutor-actions {display:flex;align-items:center;gap:.4rem;flex-wrap:wrap}
 .tutor-form,.tutor-audio {padding:.55rem .85rem;border-top:1px solid var(--tutor-line)}
 .tutor-form input {flex:1;min-width:4rem}
