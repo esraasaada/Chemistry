@@ -4,7 +4,8 @@ import { bank, isCorrect, normalize, solutionFor, topics, tr } from './tutorScie
 import type { Copy, Question } from './tutorScience';
 import { readPreferences, readProgress, record, savePreferences, saveProgress } from './tutorProgress';
 import type { Preferences, Progress } from './tutorProgress';
-import { useTutorVoice } from './tutorVoice';
+import { useTutorVoice, SERVER_TTS_ENDPOINT } from './tutorVoice';
+import { LabCharacter } from './LabCharacters';
 import { labGuide, labObservation } from './tutorLab';
 import type { LabSnapshot } from './tutorLab';
 import './tutor.css';
@@ -23,6 +24,7 @@ interface Props {
   setPreferences: (value: Preferences) => void;
   progress: Progress;
   setProgress: (value: Progress) => void;
+  onActivity?: () => void;
 }
 interface Message { role: 'student' | 'tutor'; text: string }
 
@@ -62,7 +64,7 @@ const modes = [
 
 const levels: Copy[] = [['سهل','Easy'], ['متوسط','Medium'], ['متقدم','Advanced']];
 
-export default function Tutor({name, setName, lesson, page, lab, request, navigate, preferences, setPreferences, progress, setProgress}: Props) {
+export default function Tutor({name, setName, lesson, page, lab, request, navigate, preferences, setPreferences, progress, setProgress, onActivity}: Props) {
   const {language, voice, rate} = preferences;
   const t = (ar: string, en: string) => tr([ar,en], language);
   const copy = (value: Copy) => tr(value, language);
@@ -254,6 +256,7 @@ export default function Tutor({name, setName, lesson, page, lab, request, naviga
     if (isCorrect(question, answer)) {
       setResolved(true);
       setProgress(record(progress, question, true, attempts));
+      onActivity?.();
       const nextStreak = streak + (attempts === 0 ? 1 : 0);
       setStreak(nextStreak);
       setCelebrate(true);
@@ -269,6 +272,7 @@ export default function Tutor({name, setName, lesson, page, lab, request, naviga
     if (count >= 4) {
       setResolved(true);
       setProgress(record(progress, question, false, count));
+      onActivity?.();
       reply(t('لنراجع الحل معاً. ', 'Let’s review the solution together. ') + solutionFor(question, language), answer);
       return;
     }
@@ -294,7 +298,7 @@ export default function Tutor({name, setName, lesson, page, lab, request, naviga
     <dialog aria-label={t('ترحيب مساعد الكيمياء','Chemistry tutor welcome')} className="tutor-welcome" dir={language === 'ar' ? 'rtl' : 'ltr'} ref={dialog} onCancel={dismissWelcome}>
       <div className="tutor-welcome-body">
         <button type="button" className="tutor-skip" onClick={dismissWelcome}>{t('تخطّي','Skip')}</button>
-        <Avatar mood="speaking" show={preferences.avatar} />
+        {preferences.avatar && <LabCharacter variant="welcome" lang={language} className="tutor-welcome-character" />}
         {welcome === 1 ? <form onSubmit={e => {e.preventDefault(); greet();}}>
           <h2>{t('أهلاً بك في عالم الحموض والقواعد!','Welcome to the world of acids and bases!')}</h2>
           <label>{t('ما الاسم الذي تحب أن أناديك به؟','What would you like me to call you?')}
@@ -484,21 +488,22 @@ export default function Tutor({name, setName, lesson, page, lab, request, naviga
         <input dir="auto" value={input} aria-label={t('رسالتك','Your message')} maxLength={500} placeholder={t('اكتب رسالتك…','Write your message…')} onChange={e => setInput(e.target.value)} />
         <button className="tutor-solid" disabled={!input.trim()}>{t('إرسال','Send')}</button>
       </form>}
+      {((language === 'ar' && audio.voiceStatus !== 'ready') || (voiceTried && audio.failed)) && audio.voiceNotice && (
+        <div className="tutor-voice-alert" role="status">{audio.voiceNotice}</div>
+      )}
       <div className="tutor-audio">
         <small role="status" className={`tutor-voice-status ${audio.status}`}>
-          {((language === 'ar' && audio.voiceStatus !== 'ready') || (voiceTried && audio.failed)) && audio.voiceNotice
-            ? audio.voiceNotice
-            : audio.failed
-              ? t('تعذّر استخدام الصوت. يمكنك المتابعة بالكتابة.','Audio unavailable. You can continue by typing.')
-              : audio.status === 'listening'
-                ? t('جاري الاستماع…','Listening…')
-                : audio.status === 'speaking'
-                  ? t('جاري التحدث…','Speaking…')
-                  : audio.status === 'paused'
-                    ? t('الصوت متوقف مؤقتاً','Audio paused')
-                    : !audio.recognition && canType
-                      ? t('الكتابة متاحة · الميكروفون غير مدعوم','Typing available · microphone unsupported')
-                      : ''}
+          {audio.failed && !audio.voiceNotice
+            ? t('تعذّر استخدام الصوت. يمكنك المتابعة بالكتابة.','Audio unavailable. You can continue by typing.')
+            : audio.status === 'listening'
+              ? t('جاري الاستماع…','Listening…')
+              : audio.status === 'speaking'
+                ? t('جاري التحدث…','Speaking…')
+                : audio.status === 'paused'
+                  ? t('الصوت متوقف مؤقتاً','Audio paused')
+                  : !audio.recognition && canType
+                    ? t('الكتابة متاحة · الميكروفون غير مدعوم','Typing available · microphone unsupported')
+                    : ''}
         </small>
         {audio.synthesis && <>
           <button type="button" onClick={() => {audio.stop();setReading(-1);}}>{t('إيقاف','Stop')}</button>
@@ -506,6 +511,11 @@ export default function Tutor({name, setName, lesson, page, lab, request, naviga
           <button type="button" onClick={() => {setVoiceTried(true);audio.replay();}}>{t('إعادة','Replay')}</button>
           <label>{t('السرعة','Rate')} <select value={rate} onChange={e => setting('rate',+e.target.value)}>{[0.75,0.9,1,1.15,1.25].map(n => <option key={n} value={n}>{n}×</option>)}</select></label>
         </>}
+      </div>
+      <div className="tutor-tts-note">
+        {SERVER_TTS_ENDPOINT
+          ? t('قراءة الردود المتغيرة متصلة بخدمة الصوت على الخادم.', 'Dynamic replies use the configured server TTS endpoint.')
+          : t('ردود المساعد المتغيرة تُقرأ محلياً بصوت المتصفح (بدون مفتاح API على GitHub Pages).', 'Dynamic replies are read locally via browser speech (no API key in frontend).')}
       </div>
     </aside>}
   </>;

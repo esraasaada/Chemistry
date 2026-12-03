@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pickArabicVoice, prepareArabicSpeech, splitSpeechChunks } from './tutorVoice';
+import { getArabicVoices, pickArabicVoice, prepareArabicSpeech, splitSpeechChunks } from './tutorVoice';
 
 describe('prepareArabicSpeech', () => {
   it('converts common chemical formulas and ions into Arabic names', () => {
@@ -32,14 +32,15 @@ describe('prepareArabicSpeech', () => {
   });
 
   it('selects an Arabic voice when available and returns undefined otherwise', () => {
-    const enOnly = [{ lang: 'en-US', localService: true } as SpeechSynthesisVoice];
+    const enOnly = [{ lang: 'en-US', name: 'English', localService: true } as SpeechSynthesisVoice];
     expect(pickArabicVoice(enOnly)).toBeUndefined();
 
     const mixed = [
-      { lang: 'en-US', localService: true } as SpeechSynthesisVoice,
-      { lang: 'ar-EG', localService: false } as SpeechSynthesisVoice,
-      { lang: 'ar-SA', localService: true } as SpeechSynthesisVoice,
+      { lang: 'en-US', name: 'English', localService: true } as SpeechSynthesisVoice,
+      { lang: 'ar-EG', name: 'Arabic EG', localService: false } as SpeechSynthesisVoice,
+      { lang: 'ar_SA', name: 'Maged', localService: true } as SpeechSynthesisVoice,
     ];
-    expect(pickArabicVoice(mixed)?.lang).toBe('ar-SA');
+    expect(pickArabicVoice(mixed)?.lang).toBe('ar_SA');
+    expect(getArabicVoices(mixed)).toHaveLength(2);
   });
 });

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { getAudioClipText, getAudioClipUrl } from './audioManifest';
 import type { Lang } from './tutorScience';
 
 interface Recognition {
@@ -15,7 +16,8 @@ const browser: (Window & {
 }) | undefined = typeof window !== 'undefined' ? window : undefined;
 
 export type VoiceAvailability = 'ready' | 'no-arabic' | 'unsupported';
-export type SpeechStatus = 'idle' | 'listening' | 'speaking' | 'paused';
+export type SpeechStatus = 'idle' | 'loading' | 'listening' | 'speaking' | 'paused';
+export type AudioSource = 'mp3' | 'speech-fallback' | 'server-tts' | null;
 
 const FORMULA_MAP: [RegExp, string][] = [
   [/\bC[ₐa]V[ₐa]\s*=\s*C[ᵦb]V[ᵦb]\b/g, 'تركيز الحمض ضرب حجمه يساوي تركيز القاعدة ضرب حجمها'],
@@ -82,7 +84,6 @@ export function prepareArabicSpeech(raw: string): string {
     .replace(/\+/g, isEquation ? ' مع ' : ' زائد ')
     .replace(/(\S)–(\S)/g, '$1 و$2');
 
-  // Avoid duplicate phrases when Arabic text already includes both name and symbol.
   text = text
     .replace(/حمض\s+حمض\s+الهيدروكلوريك/g, 'حمض الهيدروكلوريك')
     .replace(/حمض\s+النتريك\s+حمض\s+النتريك/g, 'حمض النتريك')
@@ -106,7 +107,7 @@ export function splitSpeechChunks(text: string): string[] {
   const pieces = cleaned
     .split(/(?<=[.!?؟؛\n])\s+/)
     .flatMap(sentence => {
-      if (sentence.length <= 180) return [sentence];
+      if (sentence.length <= 140) return [sentence];
       return sentence.split(/(?<=[،,])\s+/);
     })
     .map(part => part.trim())
@@ -114,16 +115,28 @@ export function splitSpeechChunks(text: string): string[] {
   return pieces.length ? pieces : [cleaned];
 }
 
+function isArabicVoice(v: SpeechSynthesisVoice): boolean {
+  const lang = (v.lang || '').toLowerCase().replace(/_/g, '-');
+  return lang === 'ar' || lang.startsWith('ar-') || /arabic|العربية|عربي/i.test(v.name || '');
+}
+
+export function getArabicVoices(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice[] {
+  const arabic = voices.filter(isArabicVoice);
+  const preferredLocales = ['ar-sa', 'ar-001', 'ar-xa', 'ar', 'ar-ae', 'ar-eg', 'ar-jo'];
+  return [...arabic].sort((a, b) => {
+    const la = (a.lang || '').toLowerCase().replace(/_/g, '-');
+    const lb = (b.lang || '').toLowerCase().replace(/_/g, '-');
+    const ia = preferredLocales.indexOf(la);
+    const ib = preferredLocales.indexOf(lb);
+    const ra = ia === -1 ? 99 : ia;
+    const rb = ib === -1 ? 99 : ib;
+    if (ra !== rb) return ra - rb;
+    return Number(b.localService) - Number(a.localService);
+  });
+}
+
 export function pickArabicVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | undefined {
-  const arabic = voices.filter(v => v.lang.toLowerCase().startsWith('ar'));
-  if (!arabic.length) return undefined;
-  const preferredLocales = ['ar-sa', 'ar-xa', 'ar', 'ar-ae', 'ar-eg', 'ar-jo'];
-  for (const loc of preferredLocales) {
-    const match = arabic.find(v => v.lang.toLowerCase() === loc && v.localService) ||
-      arabic.find(v => v.lang.toLowerCase() === loc);
-    if (match) return match;
-  }
-  return arabic.find(v => v.localService) || arabic[0];
+  return getArabicVoices(voices)[0];
 }
 
 export const NO_ARABIC_VOICE_MESSAGE =
@@ -132,9 +145,16 @@ export const NO_ARABIC_VOICE_MESSAGE =
 export const NO_SYNTHESIS_MESSAGE =
   'المتصفح الحالي لا يدعم ميزة القراءة الصوتية. النص الكامل متاح أمامك للقراءة.';
 
+const PLAYBACK_FAILED_MESSAGE =
+  'تعذّر إخراج الصوت من المتصفح حالياً (ملف MP3 غير مرفق بعد ولم يتمكن المتصفح من تشغيل النطق). النص الكامل متاح أمامك للقراءة.';
+
+export const SERVER_TTS_ENDPOINT =
+  (typeof import.meta !== 'undefined' && (import.meta.env?.VITE_TTS_ENDPOINT as string | undefined)) || '';
+
 interface SharedSpeechState {
-  status: 'idle' | 'speaking' | 'paused';
+  status: 'idle' | 'loading' | 'speaking' | 'paused';
   activeId: string | null;
+  source: AudioSource;
   failed: boolean;
   voiceStatus: VoiceAvailability;
   voiceNotice: string;
@@ -142,11 +162,50 @@ interface SharedSpeechState {
 
 const synth = typeof window !== 'undefined' ? window.speechSynthesis : undefined;
 const hasSynthesis = Boolean(synth && typeof window !== 'undefined' && window.SpeechSynthesisUtterance);
+const isChromium = typeof navigator !== 'undefined' && /Chrome|Chromium|Edg/i.test(navigator.userAgent);
 
 let speechGeneration = 0;
+let activeUtterance: SpeechSynthesisUtterance | null = null;
+let activeAudioEl: HTMLAudioElement | null = null;
+let activeObjectUrl: string | null = null;
+let pendingSpeakTimer: number | undefined;
+let startWatchdogTimer: number | undefined;
+let pausedNextCallback: (() => void) | null = null;
 let currentHighlight: ((index: number) => void) | undefined;
-let lastPlay: { parts: string[]; lang: Lang; rate: number; id?: string; done?: () => void; highlight?: (index: number) => void } | null = null;
+let lastAction:
+  | { kind: 'clip'; clipId: string; lang: Lang; rate: number; id?: string; fallbackText?: string; done?: () => void }
+  | { kind: 'text'; parts: string[]; lang: Lang; rate: number; id?: string; done?: () => void; highlight?: (index: number) => void }
+  | null = null;
 const listeners = new Set<() => void>();
+
+function clearTimers() {
+  if (pendingSpeakTimer !== undefined && typeof window !== 'undefined') {
+    window.clearTimeout(pendingSpeakTimer);
+    pendingSpeakTimer = undefined;
+  }
+  if (startWatchdogTimer !== undefined && typeof window !== 'undefined') {
+    window.clearTimeout(startWatchdogTimer);
+    startWatchdogTimer = undefined;
+  }
+}
+
+function stopHtmlAudio() {
+  if (activeAudioEl) {
+    try {
+      activeAudioEl.onended = null;
+      activeAudioEl.onerror = null;
+      activeAudioEl.oncanplay = null;
+      activeAudioEl.pause();
+      activeAudioEl.currentTime = 0;
+      activeAudioEl.removeAttribute('src');
+    } catch { /* ignore */ }
+    activeAudioEl = null;
+  }
+  if (activeObjectUrl && typeof URL !== 'undefined') {
+    URL.revokeObjectURL(activeObjectUrl);
+    activeObjectUrl = null;
+  }
+}
 
 function detectVoiceStatus(lang: Lang): VoiceAvailability {
   if (!hasSynthesis || !synth) return 'unsupported';
@@ -158,6 +217,7 @@ function detectVoiceStatus(lang: Lang): VoiceAvailability {
 let shared: SharedSpeechState = {
   status: 'idle',
   activeId: null,
+  source: null,
   failed: false,
   voiceStatus: detectVoiceStatus('ar'),
   voiceNotice: '',
@@ -197,35 +257,422 @@ function refreshVoices(lang: Lang = 'ar') {
 if (synth && typeof synth.addEventListener === 'function') {
   synth.addEventListener('voiceschanged', () => {
     refreshVoices('ar');
-    if (shared.status === 'speaking' && lastPlay?.lang === 'ar') {
-      const voices = synth.getVoices();
-      if (voices.length > 0 && !pickArabicVoice(voices)) {
-        stopAllSpeech();
-        setShared({ failed: true, voiceStatus: 'no-arabic', voiceNotice: NO_ARABIC_VOICE_MESSAGE });
-      }
-    }
   });
+}
+
+function cancelSynthIfNeeded(): boolean {
+  if (!synth) return false;
+  const active = Boolean(synth.speaking || synth.pending || synth.paused);
+  if (active) {
+    try {
+      if (synth.paused) synth.resume();
+    } catch { /* ignore */ }
+    synth.cancel();
+  }
+  return active;
 }
 
 export function stopAllSpeech() {
   speechGeneration++;
+  clearTimers();
+  pausedNextCallback = null;
+  activeUtterance = null;
+  stopHtmlAudio();
   currentHighlight?.(-1);
   currentHighlight = undefined;
-  synth?.cancel();
+  cancelSynthIfNeeded();
   if (shared.status !== 'idle' || shared.activeId !== null) {
-    setShared({ status: 'idle', activeId: null });
+    setShared({ status: 'idle', activeId: null, source: null });
   }
 }
 
 export function pauseOrResumeSpeech() {
+  if (activeAudioEl) {
+    if (shared.status === 'paused') {
+      void activeAudioEl.play().then(
+        () => setShared({ status: 'speaking' }),
+        () => setShared({ status: 'idle', activeId: null, failed: true }),
+      );
+    } else if (shared.status === 'speaking') {
+      activeAudioEl.pause();
+      setShared({ status: 'paused' });
+    }
+    return;
+  }
   if (!synth) return;
   if (shared.status === 'paused') {
-    synth.resume();
     setShared({ status: 'speaking' });
+    if (pausedNextCallback) {
+      const fn = pausedNextCallback;
+      pausedNextCallback = null;
+      fn();
+      return;
+    }
+    try {
+      synth.resume();
+    } catch { /* ignore */ }
   } else if (shared.status === 'speaking') {
-    synth.pause();
     setShared({ status: 'paused' });
+    try {
+      synth.pause();
+    } catch { /* ignore */ }
   }
+}
+
+function runSpeechSynthesis(
+  parts: string[],
+  lang: Lang,
+  rate: number,
+  done?: () => void,
+  highlight?: (index: number) => void,
+  id?: string,
+  extraNotice?: string,
+) {
+  const cancelledPrevious = cancelSynthIfNeeded();
+  const locale = lang === 'ar' ? 'ar' : 'en';
+
+  if (!hasSynthesis || !synth) {
+    setShared({
+      status: 'idle',
+      activeId: null,
+      source: null,
+      failed: true,
+      voiceStatus: 'unsupported',
+      voiceNotice:
+        extraNotice ||
+        (locale === 'ar' ? NO_SYNTHESIS_MESSAGE : 'Speech synthesis is not supported in this browser.'),
+    });
+    return;
+  }
+
+  const voices = synth.getVoices();
+  if (locale === 'ar' && voices.length > 0 && !pickArabicVoice(voices)) {
+    setShared({
+      failed: true,
+      voiceStatus: 'no-arabic',
+      voiceNotice: extraNotice || NO_ARABIC_VOICE_MESSAGE,
+      status: 'idle',
+      activeId: null,
+      source: null,
+    });
+    return;
+  }
+
+  currentHighlight = highlight;
+  setShared({
+    failed: false,
+    voiceNotice: extraNotice || '',
+    voiceStatus: 'ready',
+    source: 'speech-fallback',
+  });
+
+  const preparedQueue: { text: string; partIndex: number }[] = [];
+  parts.forEach((rawPart, partIndex) => {
+    const formatted = locale === 'ar' ? prepareArabicSpeech(rawPart) : rawPart.trim();
+    const chunks = splitSpeechChunks(formatted);
+    chunks.forEach(chunk => preparedQueue.push({ text: chunk, partIndex }));
+  });
+
+  if (!preparedQueue.length) {
+    setShared({ status: 'idle', activeId: null, source: null });
+    done?.();
+    return;
+  }
+
+  const token = speechGeneration;
+  const clampedRate = Math.min(1.5, Math.max(0.6, rate || 0.9));
+
+  function speakChunk(idx: number, voiceAttempt = 0) {
+    if (token !== speechGeneration) return;
+    if (idx >= preparedQueue.length) {
+      activeUtterance = null;
+      currentHighlight?.(-1);
+      currentHighlight = undefined;
+      setShared({ status: 'idle', activeId: null, source: null });
+      done?.();
+      return;
+    }
+
+    if (shared.status === 'paused') {
+      pausedNextCallback = () => speakChunk(idx, voiceAttempt);
+      return;
+    }
+
+    const item = preparedQueue[idx];
+    const speech = new SpeechSynthesisUtterance(item.text);
+    activeUtterance = speech;
+
+    const currentVoices = synth!.getVoices();
+    const candidates =
+      locale === 'ar'
+        ? getArabicVoices(currentVoices)
+        : currentVoices.filter(v => (v.lang || '').toLowerCase().startsWith('en'));
+
+    if (locale === 'ar' && currentVoices.length > 0 && candidates.length === 0) {
+      activeUtterance = null;
+      currentHighlight?.(-1);
+      currentHighlight = undefined;
+      setShared({
+        status: 'idle',
+        activeId: null,
+        source: null,
+        failed: true,
+        voiceStatus: 'no-arabic',
+        voiceNotice: extraNotice || NO_ARABIC_VOICE_MESSAGE,
+      });
+      return;
+    }
+
+    const chosenVoice = voiceAttempt < candidates.length ? candidates[voiceAttempt] : undefined;
+    if (chosenVoice) speech.voice = chosenVoice;
+    speech.lang = chosenVoice?.lang || (locale === 'ar' ? 'ar-SA' : 'en-US');
+    speech.rate = clampedRate;
+    speech.volume = 1;
+    speech.pitch = 1;
+
+    let started = false;
+    let settled = false;
+
+    const clearWatchdog = () => {
+      if (startWatchdogTimer !== undefined && typeof window !== 'undefined') {
+        window.clearTimeout(startWatchdogTimer);
+        startWatchdogTimer = undefined;
+      }
+    };
+
+    const handleFailure = () => {
+      if (settled || token !== speechGeneration) return;
+      settled = true;
+      clearWatchdog();
+      if (voiceAttempt < candidates.length) {
+        cancelSynthIfNeeded();
+        if (isChromium && typeof window !== 'undefined') {
+          pendingSpeakTimer = window.setTimeout(() => speakChunk(idx, voiceAttempt + 1), 60);
+        } else {
+          speakChunk(idx, voiceAttempt + 1);
+        }
+        return;
+      }
+      activeUtterance = null;
+      currentHighlight?.(-1);
+      currentHighlight = undefined;
+      const latestVoices = synth!.getVoices();
+      const missingArabic = locale === 'ar' && (latestVoices.length === 0 || !pickArabicVoice(latestVoices));
+      setShared({
+        status: 'idle',
+        activeId: null,
+        source: null,
+        failed: true,
+        voiceStatus: missingArabic ? 'no-arabic' : 'ready',
+        voiceNotice:
+          extraNotice && missingArabic
+            ? `${extraNotice} ${NO_ARABIC_VOICE_MESSAGE}`
+            : missingArabic
+              ? NO_ARABIC_VOICE_MESSAGE
+              : locale === 'ar'
+                ? PLAYBACK_FAILED_MESSAGE
+                : 'Audio playback is unavailable in this browser. Text remains visible to read.',
+      });
+    };
+
+    speech.onstart = () => {
+      if (token !== speechGeneration) return;
+      started = true;
+      clearWatchdog();
+    };
+
+    speech.onend = () => {
+      if (settled || token !== speechGeneration) return;
+      settled = true;
+      clearWatchdog();
+      if (shared.status === 'paused') {
+        pausedNextCallback = () => speakChunk(idx + 1, voiceAttempt);
+        return;
+      }
+      speakChunk(idx + 1, voiceAttempt);
+    };
+
+    speech.onerror = event => {
+      if (settled || token !== speechGeneration) return;
+      if (event.error === 'interrupted' || event.error === 'canceled') {
+        settled = true;
+        clearWatchdog();
+        return;
+      }
+      handleFailure();
+    };
+
+    highlight?.(item.partIndex);
+    setShared({ status: 'speaking', activeId: id ?? null, source: 'speech-fallback' });
+
+    try {
+      if (synth!.paused) synth!.resume();
+    } catch { /* ignore */ }
+
+    if (typeof window !== 'undefined') {
+      clearWatchdog();
+      startWatchdogTimer = window.setTimeout(() => {
+        if (!started && !settled && token === speechGeneration && shared.status === 'speaking') {
+          handleFailure();
+        }
+      }, 3000);
+    }
+
+    synth!.speak(speech);
+  }
+
+  if (cancelledPrevious && isChromium && typeof window !== 'undefined') {
+    setShared({ status: 'speaking', activeId: id ?? null, source: 'speech-fallback' });
+    pendingSpeakTimer = window.setTimeout(() => speakChunk(0, 0), 70);
+  } else {
+    speakChunk(0, 0);
+  }
+}
+
+export function playAudioClip(
+  clipId: string,
+  lang: Lang,
+  rate: number,
+  options?: { id?: string; fallbackText?: string; done?: () => void },
+) {
+  speechGeneration++;
+  clearTimers();
+  pausedNextCallback = null;
+  activeUtterance = null;
+  stopHtmlAudio();
+  currentHighlight?.(-1);
+  currentHighlight = undefined;
+  cancelSynthIfNeeded();
+
+  const token = speechGeneration;
+  const activeId = options?.id || clipId;
+  const text = options?.fallbackText || getAudioClipText(clipId, lang);
+  const url = getAudioClipUrl(clipId, lang);
+  lastAction = { kind: 'clip', clipId, lang, rate, id: activeId, fallbackText: text, done: options?.done };
+
+  if (typeof Audio === 'undefined') {
+    runSpeechSynthesis(text ? [text] : [], lang, rate, options?.done, undefined, activeId);
+    return;
+  }
+
+  const audio = new Audio();
+  audio.preload = 'auto';
+  audio.playbackRate = Math.min(1.5, Math.max(0.6, rate || 0.9));
+  activeAudioEl = audio;
+
+  setShared({
+    status: 'loading',
+    activeId,
+    source: 'mp3',
+    failed: false,
+    voiceNotice: '',
+  });
+
+  let switchedToFallback = false;
+  const fallback = (reasonNotice: string) => {
+    if (switchedToFallback || token !== speechGeneration) return;
+    switchedToFallback = true;
+    stopHtmlAudio();
+    if (!text) {
+      setShared({ status: 'idle', activeId: null, source: null, failed: true, voiceNotice: reasonNotice });
+      return;
+    }
+    runSpeechSynthesis([text], lang, rate, options?.done, undefined, activeId, reasonNotice);
+  };
+
+  audio.onended = () => {
+    if (token !== speechGeneration) return;
+    stopHtmlAudio();
+    setShared({ status: 'idle', activeId: null, source: null });
+    options?.done?.();
+  };
+
+  audio.onerror = () => {
+    const notice =
+      lang === 'ar'
+        ? `ملف الصوت (${url}) غير مرفق بعد — يُستخدم النطق الاحتياطي للمتصفح.`
+        : `Audio file (${url}) is not attached yet — using browser speech fallback.`;
+    fallback(notice);
+  };
+
+  audio.src = url;
+  const playPromise = audio.play();
+  if (playPromise && typeof playPromise.then === 'function') {
+    playPromise.then(
+      () => {
+        if (token !== speechGeneration || switchedToFallback) return;
+        setShared({ status: 'speaking', activeId, source: 'mp3', failed: false, voiceNotice: '' });
+      },
+      () => {
+        const notice =
+          lang === 'ar'
+            ? `تعذّر تشغيل ملف الصوت (${url}) — يُستخدم النطق الاحتياطي للمتصفح.`
+            : `Could not play audio file (${url}) — using browser speech fallback.`;
+        fallback(notice);
+      },
+    );
+  }
+}
+
+export async function speakDynamicReply(
+  parts: string[],
+  lang: Lang,
+  rate: number,
+  done?: () => void,
+  highlight?: (index: number) => void,
+  id?: string,
+) {
+  speechGeneration++;
+  clearTimers();
+  pausedNextCallback = null;
+  activeUtterance = null;
+  stopHtmlAudio();
+  currentHighlight?.(-1);
+  currentHighlight = undefined;
+
+  lastAction = { kind: 'text', parts, lang, rate, id, done, highlight };
+  const token = speechGeneration;
+
+  // Only call server TTS if a backend proxy endpoint is explicitly configured; never store API keys in frontend.
+  if (SERVER_TTS_ENDPOINT && typeof fetch === 'function' && typeof Audio !== 'undefined') {
+    try {
+      setShared({ status: 'loading', activeId: id ?? null, source: 'server-tts', failed: false, voiceNotice: '' });
+      const res = await fetch(SERVER_TTS_ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: parts.join(' '), lang, rate }),
+      });
+      if (token !== speechGeneration) return;
+      if (res.ok) {
+        const blob = await res.blob();
+        if (token !== speechGeneration) return;
+        const objectUrl = URL.createObjectURL(blob);
+        activeObjectUrl = objectUrl;
+        const audio = new Audio(objectUrl);
+        audio.playbackRate = Math.min(1.5, Math.max(0.6, rate || 0.9));
+        activeAudioEl = audio;
+        audio.onended = () => {
+          if (token !== speechGeneration) return;
+          stopHtmlAudio();
+          setShared({ status: 'idle', activeId: null, source: null });
+          done?.();
+        };
+        audio.onerror = () => {
+          if (token !== speechGeneration) return;
+          stopHtmlAudio();
+          runSpeechSynthesis(parts, lang, rate, done, highlight, id);
+        };
+        await audio.play();
+        if (token !== speechGeneration) return;
+        setShared({ status: 'speaking', activeId: id ?? null, source: 'server-tts', failed: false, voiceNotice: '' });
+        return;
+      }
+    } catch {
+      if (token !== speechGeneration) return;
+    }
+  }
+
+  runSpeechSynthesis(parts, lang, rate, done, highlight, id);
 }
 
 export function speakText(
@@ -236,113 +683,7 @@ export function speakText(
   highlight?: (index: number) => void,
   id?: string,
 ) {
-  stopAllSpeech();
-
-  if (!hasSynthesis || !synth) {
-    setShared({
-      failed: true,
-      voiceStatus: 'unsupported',
-      voiceNotice: lang === 'ar' ? NO_SYNTHESIS_MESSAGE : 'Speech synthesis is not supported in this browser.',
-    });
-    return;
-  }
-
-  const voices = synth.getVoices();
-  const locale = lang === 'ar' ? 'ar' : 'en';
-
-  if (locale === 'ar' && voices.length > 0 && !pickArabicVoice(voices)) {
-    setShared({
-      failed: true,
-      voiceStatus: 'no-arabic',
-      voiceNotice: NO_ARABIC_VOICE_MESSAGE,
-      status: 'idle',
-      activeId: null,
-    });
-    return;
-  }
-
-  lastPlay = { parts, lang, rate, id, done, highlight };
-  currentHighlight = highlight;
-  setShared({ failed: false, voiceNotice: '', voiceStatus: 'ready' });
-
-  const preparedQueue: { text: string; partIndex: number }[] = [];
-  parts.forEach((rawPart, partIndex) => {
-    const formatted = locale === 'ar' ? prepareArabicSpeech(rawPart) : rawPart.trim();
-    const chunks = splitSpeechChunks(formatted);
-    chunks.forEach(chunk => preparedQueue.push({ text: chunk, partIndex }));
-  });
-
-  if (!preparedQueue.length) {
-    done?.();
-    return;
-  }
-
-  const token = speechGeneration;
-  const clampedRate = Math.min(1.5, Math.max(0.6, rate || 0.9));
-
-  function next(idx: number) {
-    if (token !== speechGeneration) return;
-    if (idx >= preparedQueue.length) {
-      currentHighlight?.(-1);
-      currentHighlight = undefined;
-      setShared({ status: 'idle', activeId: null });
-      done?.();
-      return;
-    }
-
-    const item = preparedQueue[idx];
-    const speech = new SpeechSynthesisUtterance(item.text);
-    const currentVoices = synth!.getVoices();
-    const preferred =
-      locale === 'ar'
-        ? pickArabicVoice(currentVoices)
-        : currentVoices.find(v => v.lang.toLowerCase().startsWith('en') && v.localService) ||
-          currentVoices.find(v => v.lang.toLowerCase().startsWith('en'));
-
-    if (locale === 'ar' && currentVoices.length > 0 && !preferred) {
-      currentHighlight?.(-1);
-      currentHighlight = undefined;
-      setShared({
-        status: 'idle',
-        activeId: null,
-        failed: true,
-        voiceStatus: 'no-arabic',
-        voiceNotice: NO_ARABIC_VOICE_MESSAGE,
-      });
-      return;
-    }
-
-    if (preferred) speech.voice = preferred;
-    speech.lang = preferred?.lang || (locale === 'ar' ? 'ar-SA' : 'en-US');
-    speech.rate = clampedRate;
-
-    speech.onend = () => next(idx + 1);
-    speech.onerror = (event) => {
-      if (token !== speechGeneration) return;
-      if (event.error === 'interrupted' || event.error === 'canceled') return;
-      currentHighlight?.(-1);
-      currentHighlight = undefined;
-      const latestVoices = synth!.getVoices();
-      const missingArabic = locale === 'ar' && (latestVoices.length === 0 || !pickArabicVoice(latestVoices));
-      setShared({
-        status: 'idle',
-        activeId: null,
-        failed: true,
-        voiceStatus: missingArabic ? 'no-arabic' : 'ready',
-        voiceNotice: missingArabic
-          ? NO_ARABIC_VOICE_MESSAGE
-          : locale === 'ar'
-            ? 'تعذّرت القراءة الصوتية على هذا الجهاز. يمكنك متابعة قراءة النص الظاهر.'
-            : 'Audio playback is unavailable. You can continue reading.',
-      });
-    };
-
-    highlight?.(item.partIndex);
-    setShared({ status: 'speaking', activeId: id ?? null });
-    synth!.speak(speech);
-  }
-
-  next(0);
+  void speakDynamicReply(parts, lang, rate, done, highlight, id);
 }
 
 export function useTutorVoice(lang: Lang, enabled: boolean, rate: number) {
@@ -383,7 +724,12 @@ export function useTutorVoice(lang: Lang, enabled: boolean, rate: number) {
 
   function speak(parts: string[], done?: () => void, highlight?: (index: number) => void, id?: string) {
     stopMic();
-    speakText(parts, lang, rate, done, highlight, id);
+    void speakDynamicReply(parts, lang, rate, done, highlight, id);
+  }
+
+  function playClip(clipId: string, fallbackText?: string, done?: () => void, id?: string) {
+    stopMic();
+    playAudioClip(clipId, lang, rate, { fallbackText, done, id });
   }
 
   function listen(receive: (transcript: string) => void) {
@@ -437,11 +783,13 @@ export function useTutorVoice(lang: Lang, enabled: boolean, rate: number) {
 
   return {
     speak,
+    playClip,
     listen,
     stop,
     pause,
     status,
     activeId: state.activeId,
+    source: state.source,
     failed: micFailed || state.failed,
     voiceStatus,
     voiceNotice,
@@ -449,12 +797,26 @@ export function useTutorVoice(lang: Lang, enabled: boolean, rate: number) {
     synthesis: hasSynthesis,
     clear: () => {
       stop();
-      lastPlay = null;
-      setShared({ failed: false, voiceNotice: '' });
+      lastAction = null;
+      setShared({ failed: false, voiceNotice: '', source: null });
     },
     replay: () => {
-      if (lastPlay) {
-        speakText(lastPlay.parts, lastPlay.lang, lastPlay.rate, lastPlay.done, lastPlay.highlight, lastPlay.id);
+      if (!lastAction) return;
+      if (lastAction.kind === 'clip') {
+        playAudioClip(lastAction.clipId, lastAction.lang, lastAction.rate, {
+          id: lastAction.id,
+          fallbackText: lastAction.fallbackText,
+          done: lastAction.done,
+        });
+      } else {
+        void speakDynamicReply(
+          lastAction.parts,
+          lastAction.lang,
+          lastAction.rate,
+          lastAction.done,
+          lastAction.highlight,
+          lastAction.id,
+        );
       }
     },
   };
