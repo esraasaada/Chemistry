@@ -1,0 +1,675 @@
+/* Digital Illustrated Chemistry Textbook & Book Shelf */
+.lessons-shelf-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  margin-bottom: 28px;
+}
+
+.lessons-shelf-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.lessons-shelf-head h1 {
+  margin: 0 0 6px;
+  font-size: clamp(24px, 3vw, 32px);
+}
+
+.lessons-shelf-head p {
+  margin: 0;
+  color: #476582;
+  font-size: 15px;
+}
+
+.dark .lessons-shelf-head p {
+  color: #b8cae0;
+}
+
+.lessons-shelf-meta {
+  font-size: 14px;
+  font-weight: 700;
+  color: #0b5d7a;
+  font-variant-numeric: tabular-nums;
+}
+
+.dark .lessons-shelf-meta {
+  color: #7fe9e3;
+}
+
+/* Miniature Book Cover Grid */
+.lesson-shelf-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(255px, 1fr));
+  gap: 20px;
+}
+
+.lesson-book-card {
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+  border: 1px solid #cce7f5;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 10px 26px rgba(14, 116, 144, 0.08);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s;
+}
+
+.lesson-book-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 16px 34px rgba(14, 116, 144, 0.14);
+}
+
+.dark .lesson-book-card {
+  background: #11243a;
+  border-color: #2e4962;
+}
+
+.book-cover-frame {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  width: 100%;
+  background: linear-gradient(155deg, #f4faff 0%, #e6f6ff 100%);
+  overflow: hidden;
+  border-bottom: 1px solid #d7ecf8;
+}
+
+.dark .book-cover-frame {
+  background: #0d1f34;
+  border-bottom-color: #264566;
+}
+
+/* Subtle tactile book spine highlight */
+.book-cover-frame::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 12px;
+  background: linear-gradient(90deg, rgba(15, 41, 66, 0.14), rgba(255, 255, 255, 0.25) 45%, transparent);
+  z-index: 2;
+  pointer-events: none;
+}
+
+.book-cover-frame img,
+.book-cover-frame svg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.lesson-book-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  flex: 1;
+}
+
+.lesson-book-kicker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #0369a1;
+  font-variant-numeric: tabular-nums;
+}
+
+.dark .lesson-book-kicker {
+  color: #7dd3fc;
+}
+
+.lesson-book-title {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.4;
+  color: #0f2942;
+}
+
+.dark .lesson-book-title {
+  color: #f0f7ff;
+}
+
+.lesson-book-desc {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: #476582;
+  flex: 1;
+}
+
+.dark .lesson-book-desc {
+  color: #b6c8dc;
+}
+
+.lesson-book-open-btn {
+  width: 100%;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+/* Open Digital Book Reader Shell */
+.book-reader-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-bottom: 28px;
+}
+
+.book-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid #cce7f5;
+  border-radius: 16px;
+  padding: 12px 16px;
+}
+
+.dark .book-topbar {
+  background: #11243a;
+  border-color: #2e4962;
+}
+
+.book-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.book-topbar-title {
+  margin: 0;
+  font-size: clamp(19px, 2.4vw, 24px);
+}
+
+.book-layout-toggle {
+  display: none;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 11px;
+  background: #e0f2fe;
+  border: 1px solid #bae6fd;
+}
+
+@media (min-width: 1024px) {
+  .book-layout-toggle {
+    display: inline-flex;
+  }
+}
+
+.dark .book-layout-toggle {
+  background: #16304d;
+  border-color: #2c527a;
+}
+
+.book-layout-toggle button {
+  border: 0;
+  background: transparent;
+  padding: 6px 12px;
+  min-height: 36px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.book-layout-toggle button.active {
+  background: #ffffff;
+  color: #0f2942;
+}
+
+.dark .book-layout-toggle button.active {
+  background: #0d9488;
+  color: #ffffff;
+}
+
+/* Mini TOC Strip inside Book */
+.book-toc-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: rgba(255, 255, 255, 0.95);
+  border: 1px solid #cce7f5;
+  border-radius: 16px;
+  padding: 10px 14px;
+}
+
+.dark .book-toc-bar {
+  background: #11243a;
+  border-color: #2e4962;
+}
+
+.book-toc-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.book-toc-tab {
+  min-height: 38px;
+  padding: 6px 12px;
+  font-size: 13px;
+  border-radius: 10px;
+}
+
+.book-toc-tab.active {
+  background: #0284c7;
+  border-color: #0284c7;
+  color: #ffffff;
+}
+
+.book-page-counter {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #0b5d7a;
+  font-variant-numeric: tabular-nums;
+}
+
+.dark .book-page-counter {
+  color: #7fe9e3;
+}
+
+/* Open Book Canvas */
+.book-stage {
+  background: #ffffff;
+  border: 1px solid #cce7f5;
+  border-radius: 22px;
+  box-shadow: 0 18px 40px rgba(14, 116, 144, 0.1);
+  overflow: hidden;
+  animation: book-page-turn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dark .book-stage {
+  background: #102237;
+  border-color: #2e4962;
+}
+
+.book-cover-spread {
+  display: grid;
+  grid-template-columns: minmax(260px, 380px) minmax(0, 1fr);
+  gap: 26px;
+  padding: 24px;
+  align-items: center;
+}
+
+.book-inner-cover-art {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid #bae6fd;
+  background: #f2faff;
+  box-shadow: 0 12px 26px rgba(15, 41, 66, 0.1);
+}
+
+.book-inner-cover-art img,
+.book-inner-cover-art svg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.book-cover-info {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.book-cover-info h2 {
+  margin: 0;
+  font-size: clamp(22px, 2.8vw, 30px);
+}
+
+.book-lead {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: #0b5d7a;
+  line-height: 1.6;
+}
+
+.dark .book-lead {
+  color: #7fe9e3;
+}
+
+.book-prose {
+  margin: 0;
+  font-size: 15.5px;
+  line-height: 1.8;
+  color: #1e3a5f;
+}
+
+.dark .book-prose {
+  color: #d8e7f6;
+}
+
+.book-highlights-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+}
+
+.book-highlight-cell {
+  background: #f4faff;
+  border: 1px solid #bae6fd;
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+.dark .book-highlight-cell {
+  background: #162e49;
+  border-color: #2f5276;
+}
+
+.book-highlight-cell span {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: #0369a1;
+  margin-bottom: 3px;
+}
+
+.dark .book-highlight-cell span {
+  color: #7dd3fc;
+}
+
+.book-highlight-cell strong {
+  font-size: 14.5px;
+}
+
+/* Facing Pages Spread vs Single Page */
+.book-spread-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  position: relative;
+}
+
+.book-spread-grid.single-col {
+  grid-template-columns: 1fr;
+}
+
+/* Subtle center book crease on 2-page spread */
+.book-spread-grid:not(.single-col)::after {
+  content: '';
+  position: absolute;
+  top: 18px;
+  bottom: 18px;
+  left: 50%;
+  width: 24px;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, transparent, rgba(15, 41, 66, 0.05) 48%, rgba(15, 41, 66, 0.09) 50%, rgba(15, 41, 66, 0.04) 52%, transparent);
+  pointer-events: none;
+}
+
+.book-page-pane {
+  padding: 26px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.book-page-pane.companion {
+  background: linear-gradient(180deg, #fafdff 0%, #f2f9ff 100%);
+  border-inline-start: 1px solid #e0eff8;
+}
+
+.dark .book-page-pane.companion {
+  background: #0d1d31;
+  border-inline-start-color: #223b57;
+}
+
+.book-page-tag {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #0284c7;
+}
+
+.dark .book-page-tag {
+  color: #7dd3fc;
+}
+
+.book-page-pane h2 {
+  margin: 0;
+  font-size: clamp(20px, 2.2vw, 25px);
+}
+
+.book-callout {
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  border-radius: 14px;
+  padding: 14px 16px;
+}
+
+.dark .book-callout {
+  background: #10322c;
+  border-color: #0d9488;
+}
+
+.book-callout strong {
+  display: block;
+  margin-bottom: 4px;
+  color: #065f46;
+}
+
+.dark .book-callout strong {
+  color: #6ee7b7;
+}
+
+.book-callout p {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.65;
+}
+
+/* Worked Example Box */
+.book-example-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.book-example-step {
+  background: #ffffff;
+  border: 1px solid #bae6fd;
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-size: 14.5px;
+  line-height: 1.65;
+}
+
+.dark .book-example-step {
+  background: #142a43;
+  border-color: #2f5276;
+}
+
+.book-example-result {
+  background: #e0f2fe;
+  border: 1px solid #7dd3fc;
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-weight: 800;
+  color: #0c4a6e;
+}
+
+.dark .book-example-result {
+  background: #143955;
+  border-color: #38bdf8;
+  color: #e0f2fe;
+}
+
+/* Embedded Diagram Container */
+.book-diagram-frame {
+  background: #ffffff;
+  border: 1px solid #bae6fd;
+  border-radius: 16px;
+  overflow: hidden;
+  padding: 12px;
+}
+
+.dark .book-diagram-frame {
+  background: #10233a;
+  border-color: #2c527a;
+}
+
+.book-diagram-frame svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+/* Check-Your-Understanding Card */
+.book-check-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.book-check-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: start;
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 14px;
+  background: #ffffff;
+  border: 1.5px solid #bae6fd;
+  border-radius: 12px;
+}
+
+.dark .book-check-btn {
+  background: #142a43;
+  border-color: #355679;
+}
+
+.book-check-btn.ok {
+  background: #ecfdf5;
+  border-color: #059669;
+  color: #065f46;
+}
+
+.book-check-btn.wrong {
+  background: #fff7ed;
+  border-color: #ea580c;
+  color: #9a3412;
+}
+
+.book-check-feedback {
+  padding: 11px 14px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+.book-check-feedback.ok {
+  background: #ecfdf5;
+  color: #065f46;
+  border: 1px solid #6ee7b7;
+}
+
+.book-check-feedback.wrong {
+  background: #fff7ed;
+  color: #9a3412;
+  border: 1px solid #fdba74;
+}
+
+.book-action-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.book-action-links button {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Book Footer Controls */
+.book-footer-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 20px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid #cce7f5;
+  border-radius: 16px;
+}
+
+.dark .book-footer-nav {
+  background: #11243a;
+  border-color: #2e4962;
+}
+
+.book-footer-nav button {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@keyframes book-page-turn {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.992);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.motion-off .book-stage,
+.motion-off .lesson-book-card {
+  animation: none !important;
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .book-stage,
+  .lesson-book-card {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@media (max-width: 1023px) {
+  .book-cover-spread,
+  .book-spread-grid {
+    grid-template-columns: 1fr;
+  }
+  .book-spread-grid::after {
+    display: none;
+  }
+  .book-page-pane {
+    padding: 20px 18px;
+  }
+  .book-page-pane.companion {
+    border-inline-start: 0;
+    border-top: 1px solid #e0eff8;
+  }
+  .dark .book-page-pane.companion {
+    border-top-color: #223b57;
+  }
+}

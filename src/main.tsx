@@ -8,6 +8,8 @@ import { AnimatedBackdrop } from "./AnimatedBackdrop";
 import { LabCharacter } from "./LabCharacters";
 import { GamesCatalog, ActiveGameView } from "./GamesHub";
 import { QuizView, QuizResultsView } from "./QuizSection";
+import { LessonsCatalog, LessonBookReader } from "./LessonsBook";
+import { LESSON_BOOKS } from "./lessonsData";
 import { calculateQuizPercentage } from "./quizData";
 import { buildCurrentStudentRecord, downloadStudentReportJson, touchLastActivity } from "./studentReport";
 import { getLessonAudioText, getLessonAudioUrl } from "./audioManifest";
@@ -19,17 +21,6 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import { solutions, phStrong, mixStrong, indicatorColor, equivalenceMl } from "./chemistry";
 import "./style.css";
 import heroImage from "./assets/chemistry-lab.webp";
-
-const lessons = [
-  ["مقدمة في الحموض والقواعد", "الحمض يمنح أيونات الهيدروجين في الماء، والقاعدة تزيد أيونات الهيدروكسيد وفق نموذج أرهينيوس. لا تتذوق مواد المختبر مطلقاً.", "كيف يختلف عصير الليمون عن الصابون؟", "صنّف الليمون والصابون والماء", "ابحث عن مواد منزلية وناقش سلامة التعامل معها"],
-  ["نظريات الحموض والقواعد", "أرهينيوس يفسر المحاليل المائية؛ برونستد–لوري: الحمض مانح بروتون والقاعدة مستقبله؛ لويس: الحمض مستقبل زوج إلكتروني والقاعدة مانحه.", "هل تعمل كل القواعد بوجود OH⁻؟", "حدد مانح البروتون في HCl + H₂O", "فسّر عمل الأمونيا كقاعدة"],
-  ["الرقم الهيدروجيني", "الرقم الهيدروجيني هو سالب لوغاريتم نشاط أيونات الهيدرونيوم، ويُستخدم التركيز تقريباً في المحاليل المخففة. في الماء عند 25°م يكون مجموع pH وpOH نحو 14.", "لماذا يغيّر تخفيف الحمض قيمة الرقم؟", "جرّب جهاز القياس الافتراضي", "احسب الرقم لمحلول حمضي قوي تركيزه 0.01 مول/لتر"],
-  ["القوية والضعيفة", "القوة تعني مدى التأين، أما التركيز فهو مقدار المذاب في حجم المحلول. الحمض الضعيف يتأين جزئياً.", "هل الحمض المخفف بالضرورة ضعيف؟", "قارن نسبة الأيونات في محاكاة الجسيمات", "فسّر اختلاف القوة عن التركيز"],
-  ["الكواشف الكيميائية", "تباع الشمس يحمر في الوسط الحمضي ويزرق في القاعدي. الفينولفثالين عديم اللون في الوسط الحمضي ويصبح وردياً في القاعدي.", "كيف نكتشف طبيعة محلول مجهول؟", "اختر كاشفاً داخل المختبر", "اقترح كاشفاً لتحديد نهاية المعايرة"],
-  ["تفاعلات التعادل", "في تفاعل حمض قوي مع قاعدة قوية: HCl + NaOH → NaCl + H₂O. تتحدد النتيجة بالمولات المتبقية.", "هل خلط أي حجمين يعطي تعادلاً؟", "غيّر التركيز والحجم في المختبر", "فسّر تأثير زيادة الحمض"],
-  ["المعايرة الحمضية القاعدية", "تحدد المعايرة تركيز محلول مجهول باستخدام محلول قياسي. نقطة التكافؤ تعني تساوي المولات المتفاعلة وفق المعادلة.", "كيف نحدد تركيز حمض مجهول؟", "استخدم السحاحة الافتراضية", "فسّر منحنى المعايرة"],
-  ["التطبيقات الحياتية", "تستخدم مفاهيم الحموضة في معالجة المياه والتربة والغذاء. يمكن دراسة جودة المياه والبيئة في دولة الإمارات باستخدام قياسات الرقم الهيدروجيني.", "لماذا نراقب حموضة المياه؟", "استكشف محاكاة المطر الحمضي", "اقترح خطة لمراقبة جودة المياه"],
-];
 
 function initialMotionPref(): boolean {
   const saved = localStorage.getItem("motion");
@@ -51,7 +42,6 @@ function App() {
   const [tutorRequest, setTutorRequest] = useState<TutorLink | null>(null);
   const [labSnapshot, setLabSnapshot] = useState<LabSnapshot | null>(null);
   const lessonAudio = useTutorVoice(appLang, true, profile.preferences.rate);
-  const [lessonStageReading, setLessonStageReading] = useState(-1);
   const [lessonVoiceTried, setLessonVoiceTried] = useState(false);
   const [welcomeVoiceTried, setWelcomeVoiceTried] = useState(false);
   const [reportTick, setReportTick] = useState(0);
@@ -89,7 +79,6 @@ function App() {
   }, [name, done, score, points, dark, motion]);
 
   useEffect(() => {
-    setLessonStageReading(-1);
     setLessonVoiceTried(false);
     if (lessonAudio.activeId?.startsWith("lesson-")) stopAllSpeech();
     if (page !== "الرئيسية" && lessonAudio.activeId === "welcome-ar") stopAllSpeech();
@@ -97,20 +86,9 @@ function App() {
     if (page !== "الاختبارات" && page !== "النتيجة" && lessonAudio.activeId?.startsWith("quiz-")) stopAllSpeech();
   }, [li, page, appLang]);
 
-  const stageNames = ["التهيئة والإثارة", "الاستكشاف", "التفسير", "التوسع", "التقويم"];
-  const stageTexts = [
-    lessons[li][2],
-    lessons[li][3],
-    lessons[li][1],
-    lessons[li][4],
-    "اشرح المفهوم بكلماتك ثم أكمل الدرس.",
-  ];
   const lessonSpeechId = `lesson-${li}-${appLang}`;
   const lessonAudioUrl = getLessonAudioUrl(li, appLang);
   const lessonAudioText = getLessonAudioText(li, appLang);
-  const isLessonAudioActive =
-    lessonAudio.activeId === lessonSpeechId &&
-    (lessonAudio.status === "speaking" || lessonAudio.status === "paused" || lessonAudio.status === "loading");
 
   function speakLesson() {
     setLessonVoiceTried(true);
@@ -118,7 +96,7 @@ function App() {
       lessonAudioUrl,
       lessonAudioText,
       lessonSpeechId,
-      () => setLessonStageReading(-1),
+      undefined,
       { strictMp3: true },
     );
   }
@@ -331,122 +309,44 @@ function App() {
         )}
 
         {page === "الدروس" && (
-          <>
-            <h1>دروس الوحدة</h1>
-            <div className="cards">
-              {lessons.map((x, i) => (
-                <article
-                  key={x[0]}
-                  onClick={() => {
-                    L(i);
-                    P("درس");
-                  }}
-                >
-                  <span>📖 {i + 1}</span>
-                  <h3>{x[0]}</h3>
-                  <p>{done.includes(i) ? "✓ مكتمل" : "ابدأ الدرس"}</p>
-                </article>
-              ))}
-            </div>
-          </>
+          <LessonsCatalog
+            done={done}
+            onOpenLesson={idx => {
+              L(idx);
+              P("درس");
+            }}
+          />
         )}
 
         {page === "درس" && (
-          <>
-            <button onClick={() => P("الدروس")}>← جميع الدروس</button>
-            <h1>{lessons[li][0]}</h1>
-            <div className="lesson-audio-bar">
-              {!isLessonAudioActive ? (
-                <button type="button" className="primary audio-btn" onClick={speakLesson}>
-                  <Volume2 size={18} aria-hidden="true" /> استمع للشرح
-                </button>
-              ) : (
-                <>
-                  <button type="button" className="primary audio-btn" onClick={lessonAudio.pause}>
-                    {lessonAudio.status === "paused" ? (
-                      <>
-                        <Play size={16} aria-hidden="true" /> استئناف
-                      </>
-                    ) : (
-                      <>
-                        <Pause size={16} aria-hidden="true" /> إيقاف مؤقت
-                      </>
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    className="audio-btn"
-                    onClick={() => {
-                      lessonAudio.stop();
-                      setLessonStageReading(-1);
-                    }}
-                  >
-                    <Square size={15} aria-hidden="true" /> إيقاف
-                  </button>
-                </>
-              )}
-              <button type="button" className="audio-btn" onClick={speakLesson}>
-                <RotateCcw size={15} aria-hidden="true" /> إعادة
-              </button>
-              <div className="lang-segmented" role="group" aria-label="لغة صوت الدرس">
-                <button
-                  type="button"
-                  className={appLang === "ar" ? "active" : ""}
-                  aria-pressed={appLang === "ar"}
-                  onClick={() => setAppLang("ar")}
-                >
-                  العربية
-                </button>
-                <button
-                  type="button"
-                  className={appLang === "en" ? "active" : ""}
-                  aria-pressed={appLang === "en"}
-                  onClick={() => setAppLang("en")}
-                >
-                  English
-                </button>
-              </div>
-              <button type="button" onClick={() => openTutor("lesson")}>
-                اسأل مساعد الكيمياء
-              </button>
-              {appLang === "en" ? (
-                <span className="voice-notice-inline" role="status">
-                  التسجيل الإنجليزي غير متاح حاليًا
-                </span>
-              ) : (
-                lessonVoiceTried &&
-                lessonAudio.failed &&
-                lessonAudio.voiceNotice && (
-                  <span className="voice-notice-inline" role="status">
-                    {lessonAudio.voiceNotice}
-                  </span>
-                )
-              )}
-            </div>
-
-            <div className="stages">
-              {stageNames.map((x, i) => (
-                <article key={x} className={isLessonAudioActive && lessonStageReading === i ? "stage-reading" : ""}>
-                  <h2>
-                    {i + 1}. {x}
-                  </h2>
-                  <p>{stageTexts[i]}</p>
-                </article>
-              ))}
-            </div>
-
-            <button
-              className="primary"
-              onClick={() => {
-                S([...new Set([...done, li])]);
-                touchLastActivity(false);
-                setReportTick(t => t + 1);
-                P("الدروس");
-              }}
-            >
-              أنهيت هذا الدرس ✓
-            </button>
-          </>
+          <LessonBookReader
+            lessonIndex={li}
+            done={done}
+            appLang={appLang}
+            onChangeLang={setAppLang}
+            lessonAudio={lessonAudio}
+            lessonSpeechId={lessonSpeechId}
+            lessonVoiceTried={lessonVoiceTried}
+            onSpeakLesson={speakLesson}
+            onAskTutor={() => openTutor("lesson")}
+            onCompleteLesson={idx => {
+              S([...new Set([...done, idx])]);
+              touchLastActivity(false);
+              setReportTick(t => t + 1);
+              P("الدروس");
+            }}
+            onNavigateAction={target => {
+              if (target.targetPage === "المختبر") {
+                B(target.labIndex ?? 0);
+                T(0);
+                P("المختبر");
+              } else {
+                G(target.gameIndex ?? 0);
+                P("لعبة");
+              }
+            }}
+            onBackToCatalog={() => P("الدروس")}
+          />
         )}
 
         {page === "المختبر" && (
@@ -684,7 +584,7 @@ function App() {
               lang={appLang}
               onLangChange={setAppLang}
               record={currentRecord}
-              lessonTitles={lessons.map(l => l[0])}
+              lessonTitles={LESSON_BOOKS.map(b => b.title)}
             />
           </>
         )}
