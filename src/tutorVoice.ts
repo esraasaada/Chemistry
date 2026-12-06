@@ -173,7 +173,7 @@ let startWatchdogTimer: number | undefined;
 let pausedNextCallback: (() => void) | null = null;
 let currentHighlight: ((index: number) => void) | undefined;
 let lastAction:
-  | { kind: 'clip'; clipId: string; lang: Lang; rate: number; id?: string; url?: string; playbackRate?: number; fallbackText?: string; done?: () => void }
+  | { kind: 'clip'; clipId: string; lang: Lang; rate: number; id?: string; url?: string; playbackRate?: number; strictMp3?: boolean; fallbackText?: string; done?: () => void }
   | { kind: 'text'; parts: string[]; lang: Lang; rate: number; id?: string; done?: () => void; highlight?: (index: number) => void }
   | null = null;
 const listeners = new Set<() => void>();
@@ -533,7 +533,7 @@ export function playAudioClip(
   clipId: string,
   lang: Lang,
   rate: number,
-  options?: { id?: string; url?: string; playbackRate?: number; fallbackText?: string; done?: () => void },
+  options?: { id?: string; url?: string; playbackRate?: number; strictMp3?: boolean; fallbackText?: string; done?: () => void },
 ) {
   speechGeneration++;
   clearTimers();
@@ -548,7 +548,8 @@ export function playAudioClip(
   const activeId = options?.id || clipId;
   const text = options?.fallbackText || getAudioClipText(clipId, lang);
   const url = options?.url || getAudioClipUrl(clipId, lang);
-  const audioRate = options?.playbackRate ?? rate;
+  const audioRate = options?.playbackRate ?? 1;
+  const strictMp3 = Boolean(options?.strictMp3);
   lastAction = {
     kind: 'clip',
     clipId,
@@ -557,11 +558,25 @@ export function playAudioClip(
     id: activeId,
     url: options?.url,
     playbackRate: options?.playbackRate,
+    strictMp3,
     fallbackText: text,
     done: options?.done,
   };
 
+  const strictUnavailableNotice =
+    lang === 'ar' ? 'التسجيل غير متاح حاليًا' : 'التسجيل الإنجليزي غير متاح حاليًا';
+
   if (typeof Audio === 'undefined') {
+    if (strictMp3) {
+      setShared({
+        status: 'idle',
+        activeId: null,
+        source: null,
+        failed: true,
+        voiceNotice: strictUnavailableNotice,
+      });
+      return;
+    }
     runSpeechSynthesis(text ? [text] : [], lang, rate, options?.done, undefined, activeId);
     return;
   }
@@ -584,8 +599,14 @@ export function playAudioClip(
     if (switchedToFallback || token !== speechGeneration) return;
     switchedToFallback = true;
     stopHtmlAudio();
-    if (!text) {
-      setShared({ status: 'idle', activeId: null, source: null, failed: true, voiceNotice: reasonNotice });
+    if (strictMp3 || !text) {
+      setShared({
+        status: 'idle',
+        activeId: null,
+        source: null,
+        failed: true,
+        voiceNotice: strictMp3 ? strictUnavailableNotice : reasonNotice,
+      });
       return;
     }
     runSpeechSynthesis([text], lang, rate, options?.done, undefined, activeId, reasonNotice);
@@ -599,8 +620,9 @@ export function playAudioClip(
   };
 
   audio.onerror = () => {
-    const notice =
-      lang === 'ar'
+    const notice = strictMp3
+      ? strictUnavailableNotice
+      : lang === 'ar'
         ? `ملف الصوت (${url}) غير مرفق بعد — يُستخدم النطق الاحتياطي للمتصفح.`
         : `Audio file (${url}) is not attached yet — using browser speech fallback.`;
     fallback(notice);
@@ -615,8 +637,9 @@ export function playAudioClip(
         setShared({ status: 'speaking', activeId, source: 'mp3', failed: false, voiceNotice: '' });
       },
       () => {
-        const notice =
-          lang === 'ar'
+        const notice = strictMp3
+          ? strictUnavailableNotice
+          : lang === 'ar'
             ? `تعذّر تشغيل ملف الصوت (${url}) — يُستخدم النطق الاحتياطي للمتصفح.`
             : `Could not play audio file (${url}) — using browser speech fallback.`;
         fallback(notice);
@@ -743,9 +766,22 @@ export function useTutorVoice(lang: Lang, enabled: boolean, rate: number) {
     playAudioClip(clipId, lang, rate, { fallbackText, done, id });
   }
 
-  function playFile(url: string, fallbackText?: string, id = 'audio-file', done?: () => void) {
+  function playFile(
+    url: string,
+    fallbackText?: string,
+    id = 'audio-file',
+    done?: () => void,
+    options?: { strictMp3?: boolean },
+  ) {
     stopMic();
-    playAudioClip(id, lang, rate, { url, playbackRate: 1, fallbackText, done, id });
+    playAudioClip(id, lang, rate, {
+      url,
+      playbackRate: 1,
+      strictMp3: options?.strictMp3,
+      fallbackText,
+      done,
+      id,
+    });
   }
 
   function listen(receive: (transcript: string) => void) {
@@ -824,6 +860,7 @@ export function useTutorVoice(lang: Lang, enabled: boolean, rate: number) {
           id: lastAction.id,
           url: lastAction.url,
           playbackRate: lastAction.playbackRate,
+          strictMp3: lastAction.strictMp3,
           fallbackText: lastAction.fallbackText,
           done: lastAction.done,
         });

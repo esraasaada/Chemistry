@@ -1,5 +1,115 @@
 import type { Lang } from './tutorScience';
 
+export interface LessonAudioSpec {
+  index: number;
+  slug: string;
+  arTitle: string;
+  enTitle: string;
+  arFile: string;
+  enFile: string;
+  arText: string;
+  enText: string;
+}
+
+export const LESSON_AUDIO: LessonAudioSpec[] = [
+  {
+    index: 0,
+    slug: 'intro-acids-bases',
+    arTitle: 'مقدمة في الحموض والقواعد',
+    enTitle: 'Introduction to Acids and Bases',
+    arFile: 'audio/lessons/intro-acids-bases-ar.mp3',
+    enFile: 'audio/lessons/intro-acids-bases-en.mp3',
+    arText:
+      'أهلًا بكم في الدرس الأول: مقدمة في الحموض والقواعد. كيف يختلف عصير الليمون عن الصابون؟ عصير الليمون مثال على المحاليل الحمضية، بينما يمثّل محلول الصابون أو بيكربونات الصوديوم وسطًا قاعديًا، أما الماء النقي فمتعادل. وفق نموذج أرهينيوس، يزيد الحمض تركيز أيونات الهيدروجين أو الهيدرونيوم في الماء، وتزيد القاعدة تركيز أيونات الهيدروكسيد. وتذكّر دائمًا قاعدة السلامة الأولى: لا تتذوق مواد المختبر مطلقًا، واستكشف المواد المنزلية بحذر.',
+    enText:
+      'Welcome to Lesson One: Introduction to Acids and Bases. How does lemon juice differ from soap? Lemon juice is a classic example of an acid, while soap or sodium bicarbonate solution is basic, and pure water is neutral. According to the Arrhenius model, an acid increases hydrogen or hydronium ions in water, whereas a base increases hydroxide ions. Always remember the first safety rule: never taste laboratory chemicals, and handle household substances carefully.',
+  },
+  {
+    index: 1,
+    slug: 'acid-base-theories',
+    arTitle: 'نظريات الحموض والقواعد',
+    enTitle: 'Acid-Base Theories',
+    arFile: 'audio/lessons/acid-base-theories-ar.mp3',
+    enFile: 'audio/lessons/acid-base-theories-en.mp3',
+    arText:
+      'مرحبًا بكم في الدرس الثاني: نظريات الحموض والقواعد. يفسّر نموذج أرهينيوس سلوك الحموض والقواعد في المحاليل المائية؛ فمثلاً يتفكك هيدروكسيد الصوديوم مُنتِجًا أيونات الهيدروكسيد. لكن هل تعمل كل القواعد بوجود أيونات الهيدروكسيد؟ تجيب نظرية برونستد ولوري بأن الحمض مانح للبروتون والقاعدة مستقبِلة للبروتون؛ ففي تفاعل حمض الهيدروكلوريك مع الماء يمنح الحمض بروتونًا ليكوّن أيون الهيدرونيوم، بينما تستقبل الأمونيا بروتونًا من الماء وتعمل كقاعدة دون أن تحتوي على الهيدروكسيد. أما نظرية لويس فتوسّع المفهوم: الحمض مستقبل لزوج إلكتروني، والقاعدة مانحة لزوج إلكتروني.',
+    enText:
+      'Welcome to Lesson Two: Acid-Base Theories. The Arrhenius model explains aqueous solutions, such as sodium hydroxide releasing hydroxide ions. Yet do all bases require hydroxide? Brønsted–Lowry theory explains that an acid is a proton donor and a base is a proton acceptor. When hydrochloric acid reacts with water, it donates a proton to form hydronium ions, whereas ammonia accepts a proton from water and acts as a base. Lewis theory broadens this further: an acid accepts an electron pair, and a base donates an electron pair.',
+  },
+  {
+    index: 2,
+    slug: 'ph-scale',
+    arTitle: 'الرقم الهيدروجيني',
+    enTitle: 'The pH Scale',
+    arFile: 'audio/lessons/ph-scale-ar.mp3',
+    enFile: 'audio/lessons/ph-scale-en.mp3',
+    arText:
+      'في الدرس الثالث نتعرّف إلى الرقم الهيدروجيني، وهو سالب لوغاريتم نشاط أيونات الهيدرونيوم، ونقرّبه بالتركيز المولاري في المحاليل المخففة. في الماء عند خمس وعشرين درجة مئوية يكون مجموع الرقم الهيدروجيني والرقم الهيدروكسيلي نحو أربعة عشر؛ القيمة الأقل من سبعة حمضية، والأكبر من سبعة قاعدية، والسبعة متعادلة. وعند تخفيف حمض قوي يقل تركيز أيونات الهيدرونيوم فترتفع قيمة الرقم الهيدروجيني. فمثلاً محلول حمض قوي تركيزه واحد من مئة مول لكل لتر يساوي رقمه الهيدروجيني اثنين. جرّب قياس ذلك في المختبر الافتراضي.',
+    enText:
+      'In Lesson Three we explore the pH scale. pH is defined as the negative base-ten logarithm of hydronium ion activity, approximated by molar concentration in dilute solutions. In water at twenty-five degrees Celsius, pH plus pOH is approximately fourteen; values below seven are acidic, above seven are basic, and seven is neutral. Diluting a strong acid lowers hydronium concentration and raises pH. For example, a zero point zero one molar strong acid solution has a pH of two. Try measuring it in the virtual lab.',
+  },
+  {
+    index: 3,
+    slug: 'strong-and-weak',
+    arTitle: 'القوية والضعيفة',
+    enTitle: 'Strong and Weak Acids and Bases',
+    arFile: 'audio/lessons/strong-and-weak-ar.mp3',
+    enFile: 'audio/lessons/strong-and-weak-en.mp3',
+    arText:
+      'أهلًا بكم في الدرس الرابع: الحموض والقواعد القوية والضعيفة. نميّز هنا بين مصطلحين مهمين: القوة وتعني مدى التأين في الماء، والتركيز ويعني مقدار المذاب في حجم المحلول. فهل الحمض المخفف بالضرورة ضعيف؟ لا؛ لأن حمض الهيدروكلوريك المخفف يظل حمضًا قويًا يتأين بدرجة كبيرة، بينما حمض الأسيتيك يبقى حمضًا ضعيفًا يتأين جزئيًا حتى لو زاد تركيزه. قارن نسبة الأيونات في محاكاة الجسيمات لتثبيت الفرق بين القوة والتركيز.',
+    enText:
+      'Welcome to Lesson Four: Strong and Weak Acids and Bases. It is essential to distinguish strength from concentration. Strength describes the extent of ionization in water, whereas concentration describes the amount of solute dissolved per volume. Is a dilute acid necessarily weak? No: dilute hydrochloric acid remains a strong acid that ionizes extensively, while acetic acid stays a weak acid that ionizes only partially even at higher concentrations.',
+  },
+  {
+    index: 4,
+    slug: 'chemical-indicators',
+    arTitle: 'الكواشف الكيميائية',
+    enTitle: 'Chemical Indicators',
+    arFile: 'audio/lessons/chemical-indicators-ar.mp3',
+    enFile: 'audio/lessons/chemical-indicators-en.mp3',
+    arText:
+      'في الدرس الخامس نستكشف الكواشف الكيميائية، وهي مواد يتغيّر لونها تبعًا لحموضة الوسط أو قاعديته فتساعدنا على تمييز المحاليل المجهولة. فورق تباع الشمس يحمر في الوسط الحمضي ويزرق في الوسط القاعدي. أما كاشف الفينولفثالين فيكون عديم اللون في الوسط الحمضي والمتعادل، ويصبح ورديًا في الوسط القاعدي ضمن مجال يقارب ثمانية فاصل اثنين إلى عشرة. اختر كاشفًا مناسبًا داخل المختبر لتحديد نقطة نهاية المعايرة.',
+    enText:
+      'In Lesson Five we study chemical indicators, substances that change color depending on whether a solution is acidic or basic. Litmus turns red in acidic solutions and blue in basic solutions. Phenolphthalein remains colorless in acidic and neutral media, and turns pink in basic solutions over a transition range of about pH eight point two to ten. Choose an appropriate indicator inside the laboratory to detect a titration endpoint.',
+  },
+  {
+    index: 5,
+    slug: 'neutralization-reactions',
+    arTitle: 'تفاعلات التعادل',
+    enTitle: 'Neutralization Reactions',
+    arFile: 'audio/lessons/neutralization-reactions-ar.mp3',
+    enFile: 'audio/lessons/neutralization-reactions-en.mp3',
+    arText:
+      'أهلًا بكم في الدرس السادس: تفاعلات التعادل. عندما يتفاعل حمض قوي مثل حمض الهيدروكلوريك مع قاعدة قوية مثل هيدروكسيد الصوديوم، تتفاعل أيونات الهيدرونيوم مع أيونات الهيدروكسيد لتكوين الماء وملح كلوريد الصوديوم. وهل خلط أي حجمين يعطي تعادلًا؟ ليس دائمًا؛ إذ تتحدد حموضة المزيج أو قاعديته بالمولات المتبقية بعد التفاعل. عند تساوي مولات الحمض والقاعدة القويين عند خمس وعشرين درجة مئوية يكون الرقم الهيدروجيني سبعة، وإذا زاد الحمض انخفض عن سبعة. جرّب تغيير التركيز والحجم في مختبر التعادل.',
+    enText:
+      'Welcome to Lesson Six: Neutralization Reactions. When a strong acid like hydrochloric acid reacts with a strong base like sodium hydroxide, hydronium ions combine with hydroxide ions to produce sodium chloride and water. Does mixing any two volumes yield neutrality? Not always; the resulting pH depends on which reactant remains in excess. Equal moles of a strong acid and strong base at twenty-five degrees Celsius give a pH of seven, whereas excess acid lowers the pH below seven.',
+  },
+  {
+    index: 6,
+    slug: 'acid-base-titration',
+    arTitle: 'المعايرة الحمضية القاعدية',
+    enTitle: 'Acid-Base Titration',
+    arFile: 'audio/lessons/acid-base-titration-ar.mp3',
+    enFile: 'audio/lessons/acid-base-titration-en.mp3',
+    arText:
+      'في الدرس السابع نتعلّم المعايرة الحمضية القاعدية، وهي تقنية دقيقة لتحديد تركيز محلول مجهول بإضافة محلول قياسي معلوم التركيز تدريجيًا من السحاحة. وتعني نقطة التكافؤ تساوي المولات المتفاعلة وفق المعادلة الكيميائية الموزونة؛ ففي معايرة بنسبة واحد إلى واحد نستخدم العلاقة: تركيز الحمض ضرب حجمه يساوي تركيز القاعدة ضرب حجمها. استخدم السحاحة الافتراضية وتابع القفزة الحادة في منحنى المعايرة قرب نقطة التكافؤ.',
+    enText:
+      "In Lesson Seven we cover Acid-Base Titration, an accurate method for finding an unknown solution's concentration by gradually adding a standard solution from a burette. At the equivalence point, the reacting moles satisfy the balanced equation; for a one-to-one reaction, acid concentration times acid volume equals base concentration times base volume. Use the virtual burette and observe the steep jump in the titration curve near equivalence.",
+  },
+  {
+    index: 7,
+    slug: 'everyday-applications',
+    arTitle: 'التطبيقات الحياتية',
+    enTitle: 'Everyday Applications',
+    arFile: 'audio/lessons/everyday-applications-ar.mp3',
+    enFile: 'audio/lessons/everyday-applications-en.mp3',
+    arText:
+      'أهلًا بكم في الدرس الثامن: التطبيقات الحياتية للحموض والقواعد. لا تبقى مفاهيم الرقم الهيدروجيني داخل المختبر، بل نستخدمها يوميًا في مراقبة جودة المياه، وفحص التربة الزراعية، وسلامة الغذاء. كما تساعد قياسات الرقم الهيدروجيني في دراسة جودة المياه والبيئة في دولة الإمارات وفهم أثر الأمطار الحمضية على الأنظمة البيئية والمباني. استكشف محاكاة المطر الحمضي واقترح خطة عملية لمراقبة جودة المياه.',
+    enText:
+      'Welcome to Lesson Eight: Everyday Applications of Acids and Bases. Concepts of pH extend far beyond the laboratory into water quality monitoring, agricultural soil care, and food safety. pH measurements also help assess water and environmental quality in the United Arab Emirates and understand how acid rain affects ecosystems and materials. Explore the acid rain simulation and design a plan for monitoring water quality.',
+  },
+];
+
 export interface AudioClipSpec {
   id: string;
   category: 'lab-step' | 'lab-encourage' | 'lab-hint' | 'lesson';
@@ -9,6 +119,21 @@ export interface AudioClipSpec {
   arText: string;
   enText: string;
 }
+
+const LESSON_CLIP_ENTRIES: Record<string, AudioClipSpec> = Object.fromEntries(
+  LESSON_AUDIO.map(lesson => [
+    `lesson-${lesson.index}`,
+    {
+      id: `lesson-${lesson.index}`,
+      category: 'lesson',
+      context: `الدرس ${lesson.index + 1}: ${lesson.arTitle}`,
+      arFile: lesson.arFile,
+      enFile: lesson.enFile,
+      arText: lesson.arText,
+      enText: lesson.enText,
+    },
+  ]),
+);
 
 export const AUDIO_CLIPS: Record<string, AudioClipSpec> = {
   // Prototype & generalized Lab Step Instructions
@@ -199,100 +324,32 @@ export const AUDIO_CLIPS: Record<string, AudioClipSpec> = {
     enText: 'Hint for your next try: At the equivalence of a strong acid and strong base, both react completely in water at twenty-five degrees Celsius.',
   },
 
-  // 8 Lesson Clips (Arabic & English)
-  'lesson-0': {
-    id: 'lesson-0',
-    category: 'lesson',
-    context: 'الدرس 1: مقدمة في الحموض والقواعد',
-    arFile: 'audio/ar/lesson-0.mp3',
-    enFile: 'audio/en/lesson-0.mp3',
-    arText:
-      'الدرس الأول: مقدمة في الحموض والقواعد. كيف يختلف عصير الليمون عن الصابون؟ صنّف الليمون والصابون والماء. الحمض يمنح أيونات الهيدروجين في الماء، والقاعدة تزيد أيونات الهيدروكسيد وفق نموذج أرهينيوس. لا تتذوق مواد المختبر مطلقاً.',
-    enText:
-      'Lesson one: Introduction to acids and bases. How does lemon juice differ from soap? An Arrhenius acid increases hydrogen or hydronium ions in water, while an Arrhenius base increases hydroxide ions. Never taste laboratory chemicals.',
-  },
-  'lesson-1': {
-    id: 'lesson-1',
-    category: 'lesson',
-    context: 'الدرس 2: نظريات الحموض والقواعد',
-    arFile: 'audio/ar/lesson-1.mp3',
-    enFile: 'audio/en/lesson-1.mp3',
-    arText:
-      'الدرس الثاني: نظريات الحموض والقواعد. أرهينيوس يفسر المحاليل المائية؛ برونستد ولوري: الحمض مانح بروتون والقاعدة مستقبله؛ لويس: الحمض مستقبل زوج إلكتروني والقاعدة مانحه. مثال: يتفاعل حمض الهيدروكلوريك مع الماء مانحاً بروتوناً، بينما تستقبل الأمونيا بروتوناً وتعمل كقاعدة.',
-    enText:
-      'Lesson two: Acid and base theories. Arrhenius explains aqueous solutions. In Brønsted-Lowry theory, an acid donates a proton and a base accepts a proton. In Lewis theory, an acid accepts an electron pair and a base donates it.',
-  },
-  'lesson-2': {
-    id: 'lesson-2',
-    category: 'lesson',
-    context: 'الدرس 3: الرقم الهيدروجيني',
-    arFile: 'audio/ar/lesson-2.mp3',
-    enFile: 'audio/en/lesson-2.mp3',
-    arText:
-      'الدرس الثالث: الرقم الهيدروجيني. الرقم الهيدروجيني هو سالب لوغاريتم نشاط أيونات الهيدرونيوم، ويُستخدم التركيز تقريباً في المحاليل المخففة. في الماء عند خمس وعشرين درجة مئوية يكون مجموع الرقم الهيدروجيني والرقم الهيدروكسيلي نحو أربعة عشر.',
-    enText:
-      'Lesson three: The pH scale. pH is the negative logarithm of hydronium ion activity, approximated by molar concentration in dilute solutions. At twenty-five degrees Celsius in water, pH plus pOH is approximately fourteen.',
-  },
-  'lesson-3': {
-    id: 'lesson-3',
-    category: 'lesson',
-    context: 'الدرس 4: القوية والضعيفة',
-    arFile: 'audio/ar/lesson-3.mp3',
-    enFile: 'audio/en/lesson-3.mp3',
-    arText:
-      'الدرس الرابع: الحموض والقواعد القوية والضعيفة. القوة تعني مدى التأين، أما التركيز فهو مقدار المذاب في حجم المحلول. الحمض القوي مثل حمض الهيدروكلوريك يتأين بدرجة كبيرة حتى عند تخفيفه، بينما الحمض الضعيف يتأين جزئياً.',
-    enText:
-      'Lesson four: Strong and weak acids and bases. Strength describes the extent of ionization, whereas concentration describes how much solute is dissolved per volume. A dilute strong acid like hydrochloric acid remains strong.',
-  },
-  'lesson-4': {
-    id: 'lesson-4',
-    category: 'lesson',
-    context: 'الدرس 5: الكواشف الكيميائية',
-    arFile: 'audio/ar/lesson-4.mp3',
-    enFile: 'audio/en/lesson-4.mp3',
-    arText:
-      'الدرس الخامس: الكواشف الكيميائية. تباع الشمس يحمر في الوسط الحمضي ويزرق في القاعدي. أما الفينولفثالين فيكون عديم اللون في الوسط الحمضي ويصبح وردياً في الوسط القاعدي.',
-    enText:
-      'Lesson five: Chemical indicators. Litmus turns red in acidic solutions and blue in basic solutions. Phenolphthalein stays colorless in acid and turns pink in base.',
-  },
-  'lesson-5': {
-    id: 'lesson-5',
-    category: 'lesson',
-    context: 'الدرس 6: تفاعلات التعادل',
-    arFile: 'audio/ar/lesson-5.mp3',
-    enFile: 'audio/en/lesson-5.mp3',
-    arText:
-      'الدرس السادس: تفاعلات التعادل. في تفاعل حمض الهيدروكلوريك مع هيدروكسيد الصوديوم ينتج كلوريد الصوديوم والماء. وتتحدد حموضة أو قاعدية المزيج بالمولات المتبقية بعد التفاعل.',
-    enText:
-      'Lesson six: Neutralization reactions. When hydrochloric acid reacts with sodium hydroxide, sodium chloride and water form. The resulting pH depends on whichever reactant remains in excess.',
-  },
-  'lesson-6': {
-    id: 'lesson-6',
-    category: 'lesson',
-    context: 'الدرس 7: المعايرة الحمضية القاعدية',
-    arFile: 'audio/ar/lesson-6.mp3',
-    enFile: 'audio/en/lesson-6.mp3',
-    arText:
-      'الدرس السابع: المعايرة الحمضية القاعدية. تحدد المعايرة تركيز محلول مجهول باستخدام محلول قياسي من السحاحة. وتعني نقطة التكافؤ تساوي المولات المتفاعلة وفق المعادلة الموزونة.',
-    enText:
-      'Lesson seven: Acid-base titration. Titration determines an unknown solution concentration using a standard solution from a burette. The equivalence point occurs when reacting moles match the balanced equation.',
-  },
-  'lesson-7': {
-    id: 'lesson-7',
-    category: 'lesson',
-    context: 'الدرس 8: التطبيقات الحياتية',
-    arFile: 'audio/ar/lesson-7.mp3',
-    enFile: 'audio/en/lesson-7.mp3',
-    arText:
-      'الدرس الثامن: التطبيقات الحياتية. تُستخدم قياسات الرقم الهيدروجيني في مراقبة جودة المياه ومعالجة التربة والغذاء ودراسة أثر الأمطار الحمضية على البيئة.',
-    enText:
-      'Lesson eight: Everyday applications. pH measurements help monitor water quality, soil health, food safety, and the environmental impact of acid rain.',
-  },
+  ...LESSON_CLIP_ENTRIES,
 };
 
 export function audioBaseUrl(): string {
   const base = (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || '/';
   return base.endsWith('/') ? base : `${base}/`;
+}
+
+export function getLessonAudioSpec(lessonIndex: number): LessonAudioSpec | undefined {
+  return LESSON_AUDIO[lessonIndex];
+}
+
+export function getLessonAudioUrl(lessonIndex: number, lang: Lang): string {
+  const spec = LESSON_AUDIO[lessonIndex];
+  const rel = spec
+    ? lang === 'ar'
+      ? spec.arFile
+      : spec.enFile
+    : `audio/lessons/lesson-${lessonIndex}-${lang}.mp3`;
+  return `${audioBaseUrl()}${rel.replace(/^\/+/, '')}`;
+}
+
+export function getLessonAudioText(lessonIndex: number, lang: Lang): string {
+  const spec = LESSON_AUDIO[lessonIndex];
+  if (!spec) return '';
+  return lang === 'ar' ? spec.arText : spec.enText;
 }
 
 export function getAudioClipUrl(clipId: string, lang: Lang): string {

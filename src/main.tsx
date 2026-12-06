@@ -7,6 +7,7 @@ import { TeacherDashboard } from "./TeacherDashboard";
 import { AnimatedBackdrop } from "./AnimatedBackdrop";
 import { LabCharacter } from "./LabCharacters";
 import { buildCurrentStudentRecord, downloadStudentReportJson, touchLastActivity } from "./studentReport";
+import { getLessonAudioText, getLessonAudioUrl } from "./audioManifest";
 import { useTutorVoice, stopAllSpeech } from "./tutorVoice";
 import { Download, Pause, Play, RotateCcw, Sparkles, Square, Volume2 } from "lucide-react";
 import React, { useState, useEffect, useMemo } from "react";
@@ -111,17 +112,22 @@ function App() {
     lessons[li][4],
     "اشرح المفهوم بكلماتك ثم أكمل الدرس.",
   ];
-  const lessonSpeechId = `lesson-${li}`;
+  const lessonSpeechId = `lesson-${li}-${appLang}`;
+  const lessonAudioUrl = getLessonAudioUrl(li, appLang);
+  const lessonAudioText = getLessonAudioText(li, appLang);
   const isLessonAudioActive =
     lessonAudio.activeId === lessonSpeechId &&
     (lessonAudio.status === "speaking" || lessonAudio.status === "paused" || lessonAudio.status === "loading");
 
   function speakLesson() {
     setLessonVoiceTried(true);
-    const fullText = stageNames
-      .map((stageTitle, idx) => (idx === 0 ? `${lessons[li][0]}. ${stageTitle}: ${stageTexts[idx]}` : `${stageTitle}: ${stageTexts[idx]}`))
-      .join(" ");
-    lessonAudio.playClip(lessonSpeechId, fullText, () => setLessonStageReading(-1), lessonSpeechId);
+    lessonAudio.playFile(
+      lessonAudioUrl,
+      lessonAudioText,
+      lessonSpeechId,
+      () => setLessonStageReading(-1),
+      { strictMp3: true },
+    );
   }
 
   const welcomeBase = (import.meta.env.BASE_URL || "/").replace(/\/?$/, "/");
@@ -393,13 +399,39 @@ function App() {
               <button type="button" className="audio-btn" onClick={speakLesson}>
                 <RotateCcw size={15} aria-hidden="true" /> إعادة
               </button>
+              <div className="lang-segmented" role="group" aria-label="لغة صوت الدرس">
+                <button
+                  type="button"
+                  className={appLang === "ar" ? "active" : ""}
+                  aria-pressed={appLang === "ar"}
+                  onClick={() => setAppLang("ar")}
+                >
+                  العربية
+                </button>
+                <button
+                  type="button"
+                  className={appLang === "en" ? "active" : ""}
+                  aria-pressed={appLang === "en"}
+                  onClick={() => setAppLang("en")}
+                >
+                  English
+                </button>
+              </div>
               <button type="button" onClick={() => openTutor("lesson")}>
                 اسأل مساعد الكيمياء
               </button>
-              {(lessonAudio.voiceNotice || (lessonVoiceTried && lessonAudio.failed)) && (
+              {appLang === "en" ? (
                 <span className="voice-notice-inline" role="status">
-                  {lessonAudio.voiceNotice}
+                  التسجيل الإنجليزي غير متاح حاليًا
                 </span>
+              ) : (
+                lessonVoiceTried &&
+                lessonAudio.failed &&
+                lessonAudio.voiceNotice && (
+                  <span className="voice-notice-inline" role="status">
+                    {lessonAudio.voiceNotice}
+                  </span>
+                )
               )}
             </div>
 

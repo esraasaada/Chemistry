@@ -1,5 +1,5 @@
 import type { LabSnapshot } from './tutorLab';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pause, Play, RotateCcw, Square, Volume2, VolumeX } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -213,10 +213,15 @@ export default function AdvancedLab({
   const [storageError, setStorageError] = useState(false);
 
   const labAudio = useTutorVoice(lang, true, 0.92);
+  const triggeredEventsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     stopAllSpeech();
   }, [lang, mode]);
+
+  useEffect(() => {
+    triggeredEventsRef.current.clear();
+  }, [mode]);
 
   useEffect(() => {
     const s = readStore();
@@ -336,12 +341,19 @@ export default function AdvancedLab({
       }));
   }, [ac, av, bc, valid, mode, eq, samples]);
 
-  function triggerEncourage(clipId: string, mood: CharacterMood = 'happy') {
+  function triggerEncourage(clipId: string, mood: CharacterMood = 'happy', eventKey = clipId) {
     const textAr = getAudioClipText(clipId, 'ar');
     const textEn = getAudioClipText(clipId, 'en');
     setEncouragement({ clipId, textAr, textEn, mood });
+    if (triggeredEventsRef.current.has(eventKey)) return;
+    triggeredEventsRef.current.add(eventKey);
     if (!encourageMuted) {
-      labAudio.playClip(clipId, isAr ? textAr : textEn, undefined, `encourage-${clipId}`);
+      const targetId = `encourage-${clipId}`;
+      const isSameActive =
+        labAudio.activeId === targetId && (labAudio.status === 'speaking' || labAudio.status === 'loading');
+      if (!isSameActive) {
+        labAudio.playClip(clipId, isAr ? textAr : textEn, undefined, targetId);
+      }
     }
   }
 
@@ -350,6 +362,7 @@ export default function AdvancedLab({
   }
 
   function change(key: keyof Config, value: string) {
+    triggeredEventsRef.current.clear();
     setConfig(c => ({ ...c, [key]: value }));
     setRun(false);
     setProbe(false);
@@ -371,21 +384,30 @@ export default function AdvancedLab({
     }
     setFeedback(
       next
-        ? t('تم غمر المسبار في المحلول. انتظر القراءة وسجّل ملاحظتك.', 'Probe immersed in the solution. Read the pH value and record your note.')
+        ? mode === 'neutral' && !run
+          ? t('المسبار داخل الكأس؛ اضغط «خلط المحلولين» الآن لقياس الناتج.', 'Probe inserted; click "Mix Solutions" now to measure the mixture.')
+          : t('تم غمر المسبار في المحلول. انتظر القراءة وسجّل ملاحظتك.', 'Probe immersed in the solution. Read the pH value and record your note.')
         : t('أُخرج المسبار؛ أدخله مجدداً لقراءة المحلول.', 'Probe removed; insert it again to read the solution.'),
     );
-    if (next) {
+    if (next && (mode !== 'neutral' || run)) {
       triggerEncourage('encourage-measure-probe', 'happy');
     }
   }
 
   function mix() {
-    if (!valid) return;
+    if (!valid || run) return;
     setRun(true);
-    setFeedback(
-      t('تم خلط المحلولين. يحدث التعادل دون تصاعد غاز؛ أدخل المسبار لقياس الناتج.', 'Solutions mixed. Neutralization occurs with no gas evolved; insert the probe to measure.'),
-    );
-    triggerEncourage('encourage-neutral-mix', 'happy');
+    if (probe) {
+      setFeedback(
+        t('تم خلط المحلولين وقراءة الرقم الهيدروجيني للمزيج بالمسبار.', 'Solutions mixed and mixture pH measured with the probe.'),
+      );
+      triggerEncourage('encourage-measure-probe', 'happy');
+    } else {
+      setFeedback(
+        t('تم خلط المحلولين. يحدث التعادل دون تصاعد غاز؛ أدخل المسبار لقياس الناتج.', 'Solutions mixed. Neutralization occurs with no gas evolved; insert the probe to measure.'),
+      );
+      triggerEncourage('encourage-neutral-mix', 'happy');
+    }
   }
 
   function drop(ml: number) {
@@ -401,13 +423,20 @@ export default function AdvancedLab({
     const p = neutralize(ac, av, bc, next).ph;
     setSamples(s => [...s, { v: next, ph: p }]);
     setAnswer('');
+    triggeredEventsRef.current.delete('encourage-correct');
+    triggeredEventsRef.current.delete('hint-titrate');
+    triggeredEventsRef.current.delete('encourage-complete');
     const hitEq = added < eq && next >= eq;
     setFeedback(
       next >= eq
         ? t(`وصلت إلى حجم التكافؤ أو تجاوزته (${fmt(eq)} مل). قارن المولات والمنحنى.`, `Reached or passed equivalence volume (${fmt(eq)} mL). Compare moles and the curve.`)
         : t(`أضفت ${fmt(ml)} مل؛ سجّل تغير الرقم الهيدروجيني.`, `Added ${fmt(ml)} mL; observe the pH change.`),
     );
-    triggerEncourage(hitEq ? 'encourage-titrate-eq' : 'encourage-titrate-drop', hitEq ? 'celebrate' : 'happy');
+    if (hitEq) {
+      triggerEncourage('encourage-titrate-eq', 'celebrate');
+    } else if (next < eq && !triggeredEventsRef.current.has('encourage-titrate-drop')) {
+      triggerEncourage('encourage-titrate-drop', 'happy');
+    }
   }
 
   function handleColorToggle(checked: boolean) {
@@ -418,18 +447,24 @@ export default function AdvancedLab({
   }
 
   function handleAnswer(val: string) {
+    if (val === answer) return;
     setAnswer(val);
     if (!measured) return;
     if (val === expected) {
+      triggeredEventsRef.current.delete('hint-ph');
+      triggeredEventsRef.current.delete('hint-titrate');
       triggerEncourage('encourage-correct', 'happy');
     } else {
-      triggerEncourage(mode === 'titrate' ? 'hint-titrate' : 'hint-ph', 'hint');
+      const hintId = mode === 'titrate' ? 'hint-titrate' : 'hint-ph';
+      triggeredEventsRef.current.delete('encourage-correct');
+      triggerEncourage(hintId, 'hint');
     }
   }
 
   function restore() {
     const r = store.results[mode];
     if (!r) return;
+    triggeredEventsRef.current.clear();
     setConfig({ ...r.config });
     setHypothesis(r.hypothesis);
     setNotes(r.notes);
@@ -446,6 +481,7 @@ export default function AdvancedLab({
 
   function reset() {
     stopAllSpeech();
+    triggeredEventsRef.current.clear();
     setRun(false);
     setProbe(false);
     setAdded(0);
@@ -577,7 +613,7 @@ export default function AdvancedLab({
             {!isStepAudioActive ? (
               <button type="button" className="primary audio-ctrl-btn" onClick={playStepGuide}>
                 <Volume2 size={16} aria-hidden="true" />
-                {t('تشغيل توجيه الخطوة', 'Play Step Guide')}
+                {t('استمع للتعليمات', 'Listen to Instructions')}
               </button>
             ) : (
               <>
