@@ -7,6 +7,8 @@ import { TeacherDashboard } from "./TeacherDashboard";
 import { AnimatedBackdrop } from "./AnimatedBackdrop";
 import { LabCharacter } from "./LabCharacters";
 import { GamesCatalog, ActiveGameView } from "./GamesHub";
+import { QuizView, QuizResultsView } from "./QuizSection";
+import { calculateQuizPercentage } from "./quizData";
 import { buildCurrentStudentRecord, downloadStudentReportJson, touchLastActivity } from "./studentReport";
 import { getLessonAudioText, getLessonAudioUrl } from "./audioManifest";
 import { useTutorVoice, stopAllSpeech } from "./tutorVoice";
@@ -27,17 +29,6 @@ const lessons = [
   ["تفاعلات التعادل", "في تفاعل حمض قوي مع قاعدة قوية: HCl + NaOH → NaCl + H₂O. تتحدد النتيجة بالمولات المتبقية.", "هل خلط أي حجمين يعطي تعادلاً؟", "غيّر التركيز والحجم في المختبر", "فسّر تأثير زيادة الحمض"],
   ["المعايرة الحمضية القاعدية", "تحدد المعايرة تركيز محلول مجهول باستخدام محلول قياسي. نقطة التكافؤ تعني تساوي المولات المتفاعلة وفق المعادلة.", "كيف نحدد تركيز حمض مجهول؟", "استخدم السحاحة الافتراضية", "فسّر منحنى المعايرة"],
   ["التطبيقات الحياتية", "تستخدم مفاهيم الحموضة في معالجة المياه والتربة والغذاء. يمكن دراسة جودة المياه والبيئة في دولة الإمارات باستخدام قياسات الرقم الهيدروجيني.", "لماذا نراقب حموضة المياه؟", "استكشف محاكاة المطر الحمضي", "اقترح خطة لمراقبة جودة المياه"],
-];
-
-const qs = [
-  ["المحلول الذي رقمه الهيدروجيني 3 هو", "حمضي", "قاعدي", "متعادل"],
-  ["في التعادل يتكون عادة", "ملح وماء", "أكسجين فقط", "فلز فقط"],
-  ["الفينولفثالين في القاعدة يصبح", "وردياً", "أسود", "أصفر"],
-  ["الحمض وفق برونستد–لوري", "مانح بروتون", "مستقبل بروتون", "مانح إلكترون"],
-  ["عند 25°م قيمة الرقم الهيدروجيني للماء النقي", "7", "1", "13"],
-  ["الحمض القوي", "يتأين بدرجة كبيرة", "لا يتأين", "هو دائماً مركز"],
-  ["تستخدم السحاحة في", "المعايرة", "الترشيح", "التبخير"],
-  ["الرقم الهيدروجيني 11 يدل على", "قاعدة", "حمض", "ماء نقي"],
 ];
 
 function initialMotionPref(): boolean {
@@ -103,6 +94,7 @@ function App() {
     if (lessonAudio.activeId?.startsWith("lesson-")) stopAllSpeech();
     if (page !== "الرئيسية" && lessonAudio.activeId === "welcome-ar") stopAllSpeech();
     if (page !== "لعبة" && lessonAudio.activeId?.startsWith("game-")) stopAllSpeech();
+    if (page !== "الاختبارات" && page !== "النتيجة" && lessonAudio.activeId?.startsWith("quiz-")) stopAllSpeech();
   }, [li, page, appLang]);
 
   const stageNames = ["التهيئة والإثارة", "الاستكشاف", "التفسير", "التوسع", "التقويم"];
@@ -157,11 +149,7 @@ function App() {
   }));
 
   function finishQuiz() {
-    let s = 0;
-    qs.forEach((_, i) => {
-      if (answers[i] === 0) s++;
-    });
-    const pct = Math.round((s / qs.length) * 100);
+    const pct = calculateQuizPercentage(answers);
     H(pct);
     touchLastActivity(true);
     setReportTick(t => t + 1);
@@ -640,45 +628,27 @@ function App() {
         )}
 
         {page === "الاختبارات" && (
-          <>
-            <h1>اختبار تفاعلي</h1>
-            <p>اختر إجابة لكل سؤال ثم اعرض نتيجتك مع التصحيح.</p>
-            {qs.map((q, i) => (
-              <article key={q[0]} className="question">
-                <h3>
-                  {i + 1}. {q[0]}
-                </h3>
-                {q.slice(1).map((a, j) => (
-                  <label key={a}>
-                    <input type="radio" name={"q" + i} checked={answers[i] === j} onChange={() => F({ ...answers, [i]: j })} />
-                    {a}
-                  </label>
-                ))}
-              </article>
-            ))}
-            <button className="primary" onClick={finishQuiz}>
-              تصحيح الاختبار
-            </button>
-          </>
+          <QuizView
+            lang={appLang}
+            onLangChange={setAppLang}
+            answers={answers}
+            onSelectAnswer={(qIndex, optionIndex) => F(prev => ({ ...prev, [qIndex]: optionIndex }))}
+            onFinish={finishQuiz}
+            onReset={() => F({})}
+          />
         )}
 
         {page === "النتيجة" && (
-          <>
-            <h1>نتيجتك: {score}%</h1>
-            {qs.map((q, i) => (
-              <p key={q[0]}>
-                {i + 1}. {q[0]} — الإجابة الصحيحة: {q[1]} {answers[i] === 0 ? "✓" : "✗"}
-              </p>
-            ))}
-            <button
-              onClick={() => {
-                F({});
-                P("الاختبارات");
-              }}
-            >
-              إعادة الاختبار
-            </button>
-          </>
+          <QuizResultsView
+            lang={appLang}
+            onLangChange={setAppLang}
+            answers={answers}
+            score={score}
+            onRetake={() => {
+              F({});
+              P("الاختبارات");
+            }}
+          />
         )}
 
         {page === "لوحتي" && (

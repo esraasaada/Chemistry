@@ -1,0 +1,274 @@
+import type { Lang } from './tutorScience';
+
+export interface QuizHotspot {
+  id: string;
+  xPercent: number;
+  yPercent: number;
+  labelAr: string;
+  labelEn: string;
+  detailAr: string;
+  detailEn: string;
+  mapsToOptionIndex?: number;
+}
+
+export interface QuizQuestionSpec {
+  index: number;
+  id: string;
+  topicAr: string;
+  topicEn: string;
+  promptAr: string;
+  promptEn: string;
+  optionsAr: string[];
+  optionsEn: string[];
+  correctIndex: number;
+  imageFile: string;
+  hasGeneratedWebp: boolean;
+  svgDiagram?: 'bronsted' | 'strong-acid';
+  overlayBadges: { ar: string; en: string }[];
+  altAr: string;
+  altEn: string;
+  hintAr: string;
+  hintEn: string;
+  explainAr: string;
+  explainEn: string;
+  hintAudioClip: 'hint-ph' | 'hint-titrate';
+  hotspots?: QuizHotspot[];
+}
+
+// Preserves the exact 8 questions, learning objectives, and answer keys (index 0 in original qs).
+export const QUIZ_QUESTIONS: QuizQuestionSpec[] = [
+  {
+    index: 0,
+    id: 'q1-ph-3',
+    topicAr: 'مقياس الرقم الهيدروجيني',
+    topicEn: 'The pH Scale',
+    promptAr: 'اقرأ شاشة جهاز القياس المغمور في الكأس: المحلول الذي رقمه الهيدروجيني 3 هو:',
+    promptEn: 'Read the pH meter immersed in the beaker: a solution with pH = 3 is:',
+    optionsAr: ['حمضي', 'قاعدي', 'متعادل'],
+    optionsEn: ['Acidic', 'Basic', 'Neutral'],
+    correctIndex: 0,
+    imageFile: 'images/quizzes/q1-ph-meter.webp',
+    hasGeneratedWebp: true,
+    overlayBadges: [
+      { ar: 'قراءة المسبار: pH = 3.0', en: 'Probe Reading: pH = 3.0' },
+      { ar: 'درجة الحرارة: 25°م', en: 'Temp: 25°C' },
+    ],
+    altAr: 'نموذج ثلاثي الأبعاد لكأس زجاجية تحتوي على محلول شفاف ومسبار رقمي مغمور يعرض القراءة pH = 3.0 عند 25 درجة مئوية دون كشف نوع المحلول.',
+    altEn: '3D studio render of a clear glass beaker holding solution with a digital pH probe reading pH = 3.0 at 25°C.',
+    hintAr: 'قارن القراءة 3 بالعدد 7 على مقياس الرقم الهيدروجيني (0 إلى 14).',
+    hintEn: 'Compare the reading 3 with 7 on the 0–14 pH scale.',
+    explainAr: 'القيم الأقل من 7 عند 25°م تدل على محلول حمضي يزيد فيه تركيز أيونات الهيدرونيوم [H₃O⁺].',
+    explainEn: 'Values below 7 at 25°C indicate an acidic solution with higher hydronium [H₃O⁺] concentration.',
+    hintAudioClip: 'hint-ph',
+  },
+  {
+    index: 1,
+    id: 'q2-neutralization-products',
+    topicAr: 'تفاعلات التعادل',
+    topicEn: 'Neutralization Reactions',
+    promptAr: 'يوضّح الشكل خلط محلول حمضي مع محلول قاعدي في الدورق الوسطي؛ في التعادل يتكون عادة:',
+    promptEn: 'The setup shows mixing an acid and a base in the central flask; neutralization usually produces:',
+    optionsAr: ['ملح وماء', 'أكسجين فقط', 'فلز فقط'],
+    optionsEn: ['Salt and water', 'Oxygen only', 'Metal only'],
+    correctIndex: 0,
+    imageFile: 'images/quizzes/q2-neutralization.webp',
+    hasGeneratedWebp: true,
+    overlayBadges: [
+      { ar: 'المتفاعلات: حمض + قاعدة', en: 'Reactants: Acid + Base' },
+      { ar: 'النواتج في الدورق: ؟ + ؟', en: 'Products in flask: ? + ?' },
+    ],
+    altAr: 'نموذج ثلاثي الأبعاد لدورقين يسكبان محلولًا حمضيًا ومحلولًا قاعديًا معًا داخل دورق مخروطي مركزي لتفاعل التعادل.',
+    altEn: '3D studio render of two flasks pouring an acid and a base together into a central conical flask.',
+    hintAr: 'فكّر فيما يتكوّن عند اتحاد H⁺ (أو H₃O⁺) من الحمض مع OH⁻ من القاعدة، مع بقاء الأيونات المرافقة.',
+    hintEn: 'Think of what forms when H⁺ from the acid meets OH⁻ from the base, alongside the remaining ions.',
+    explainAr: 'يتفاعل الحمض مع القاعدة (مثل HCl + NaOH) لإنتاج ملح مذاب (NaCl) وماء (H₂O).',
+    explainEn: 'An acid reacts with a base (such as HCl + NaOH) to yield a salt (NaCl) and water (H₂O).',
+    hintAudioClip: 'hint-ph',
+  },
+  {
+    index: 2,
+    id: 'q3-phenolphthalein-base',
+    topicAr: 'الكواشف الكيميائية',
+    topicEn: 'Chemical Indicators',
+    promptAr: 'تُظهر الصورة محلولًا قاعديًا قبل سقوط قطرة كاشف الفينولفثالين؛ ماذا سيصبح لون المحلول عند إضافة الكاشف؟',
+    promptEn: 'The image shows a basic solution before the phenolphthalein drop falls in; what color will it turn?',
+    optionsAr: ['ورديًا', 'أسود', 'أصفر'],
+    optionsEn: ['Pink', 'Black', 'Yellow'],
+    correctIndex: 0,
+    imageFile: 'images/quizzes/q3-phenolphthalein.webp',
+    hasGeneratedWebp: true,
+    overlayBadges: [
+      { ar: 'العينة: محلول قاعدي (قبل الإضافة)', en: 'Sample: Basic solution (before drop)' },
+      { ar: 'الكاشف في القطّارة: فينولفثالين', en: 'Dropper: Phenolphthalein' },
+    ],
+    altAr: 'نموذج ثلاثي الأبعاد لقطّارة كاشف الفينولفثالين معلّقة فوق كأس تحتوي على محلول قاعدي شفاف قبل تغيّر اللون.',
+    altEn: '3D render of a glass dropper with phenolphthalein poised above a clear basic solution in a beaker before any color change.',
+    hintAr: 'الفينولفثالين يبقى عديم اللون في الحمض والماء المتعادل، لكنه يغيّر لونه بوضوح فوق pH 8.2.',
+    hintEn: 'Phenolphthalein stays colorless in acidic/neutral solutions, but changes distinctly above pH 8.2.',
+    explainAr: 'يتحول كاشف الفينولفثالين إلى اللون الوردي في المحاليل القاعدية (ضمن مجال تحوّل 8.2 – 10).',
+    explainEn: 'Phenolphthalein turns pink in basic media (transition range pH 8.2 – 10).',
+    hintAudioClip: 'hint-ph',
+  },
+  {
+    index: 3,
+    id: 'q4-bronsted-acid',
+    topicAr: 'نظريات الحموض والقواعد',
+    topicEn: 'Acid-Base Theories',
+    promptAr: 'تأمّل انتقال الجسيم H⁺ في النموذج الجزيئي: الحمض وفق نموذج برونستد–لوري هو:',
+    promptEn: 'Observe the H⁺ particle transfer in the molecular model: a Brønsted–Lowry acid is:',
+    optionsAr: ['مانح بروتون', 'مستقبل بروتون', 'مانح إلكترون'],
+    optionsEn: ['Proton donor', 'Proton acceptor', 'Electron donor'],
+    correctIndex: 0,
+    imageFile: 'images/quizzes/q4-bronsted-lowry.webp',
+    hasGeneratedWebp: false,
+    svgDiagram: 'bronsted',
+    overlayBadges: [
+      { ar: 'التفاعل: HCl + H₂O ⇌ Cl⁻ + H₃O⁺', en: 'Reaction: HCl + H₂O ⇌ Cl⁻ + H₃O⁺' },
+      { ar: 'الجسيم المنتقل: بروتون H⁺', en: 'Transferred particle: H⁺ proton' },
+    ],
+    altAr: 'رسم علمي ثلاثي الأبعاد يوضّح انتقال البروتون H⁺ من جزيء الحمض HCl إلى جزيء الماء H₂O لتكوين أيون الهيدرونيوم.',
+    altEn: '3D-style molecular diagram illustrating a proton H⁺ moving from HCl to H₂O to form hydronium.',
+    hintAr: 'لاحظ السهم الخارج من جزيء الحمض HCl: هل يعطي البروتون H⁺ أم يأخذه؟',
+    hintEn: 'Follow the arrow leaving HCl: does the acid give away H⁺ or receive it?',
+    explainAr: 'بحسب نظرية برونستد–لوري، الحمض مادة تمنح بروتونًا (H⁺)، والقاعدة مادة تستقبل بروتونًا.',
+    explainEn: 'In Brønsted–Lowry theory, an acid is a proton (H⁺) donor and a base is a proton acceptor.',
+    hintAudioClip: 'hint-ph',
+  },
+  {
+    index: 4,
+    id: 'q5-pure-water-ph',
+    topicAr: 'التأين الذاتي للماء',
+    topicEn: 'Water Autoionization',
+    promptAr: 'تُظهر الصورة كأس ماء نقي مقطّر عند 25°م؛ ما قيمة الرقم الهيدروجيني (pH) له؟',
+    promptEn: 'The image shows pure distilled water at 25°C; what is its pH value?',
+    optionsAr: ['7', '1', '13'],
+    optionsEn: ['7', '1', '13'],
+    correctIndex: 0,
+    imageFile: 'images/quizzes/q5-pure-water.webp',
+    hasGeneratedWebp: true,
+    overlayBadges: [
+      { ar: 'العينة: ماء نقي (H₂O)', en: 'Sample: Pure Water (H₂O)' },
+      { ar: 'الحرارة: 25°م · [H₃O⁺] = [OH⁻]', en: 'Temp: 25°C · [H₃O⁺] = [OH⁻]' },
+    ],
+    altAr: 'نموذج ثلاثي الأبعاد لكأس زجاجية من الماء النقي الشفاف بجانب مقياس حرارة يشير إلى 25 درجة مئوية.',
+    altEn: '3D render of a beaker of pure transparent water next to a laboratory thermometer indicating 25°C.',
+    hintAr: 'في الماء النقي تتساوى تراكيز [H₃O⁺] و[OH⁻] عند 10⁻⁷ مول/لتر في الدرجة 25°م.',
+    hintEn: 'In pure water at 25°C, both [H₃O⁺] and [OH⁻] equal 10⁻⁷ mol/L.',
+    explainAr: 'الماء النقي متعادل تمامًا عند 25°م، ويكون رقمه الهيدروجيني pH = 7.',
+    explainEn: 'Pure water is strictly neutral at 25°C with pH = 7.',
+    hintAudioClip: 'hint-ph',
+  },
+  {
+    index: 5,
+    id: 'q6-strong-acid',
+    topicAr: 'الحموض القوية والضعيفة',
+    topicEn: 'Strong vs. Weak Acids',
+    promptAr: 'قارن الجسيمات في النموذج الجزيئي لمحلول HCl المائي: الحمض القوي هو الذي:',
+    promptEn: 'Inspect the particles in the aqueous HCl model: a strong acid is one that:',
+    optionsAr: ['يتأين بدرجة كبيرة', 'لا يتأين', 'هو دائماً مركز'],
+    optionsEn: ['Ionizes extensively', 'Does not ionize', 'Is always concentrated'],
+    correctIndex: 0,
+    imageFile: 'images/quizzes/q6-strong-acid-ionization.webp',
+    hasGeneratedWebp: false,
+    svgDiagram: 'strong-acid',
+    overlayBadges: [
+      { ar: 'محلول مائي: HCl → H₃O⁺ + Cl⁻', en: 'Aqueous solution: HCl → H₃O⁺ + Cl⁻' },
+      { ar: 'جميع الجزيئات مفككة إلى أيونات', en: 'Molecules dissociated into ions' },
+    ],
+    altAr: 'رسم علمي يظهر تفكك جزيئات حمض الهيدروكلوريك بالكامل في الماء إلى أيونات الهيدرونيوم الموجبة وأيونات الكلوريد السالبة.',
+    altEn: 'Diagram showing HCl molecules almost completely dissociated in water into H₃O⁺ and Cl⁻ ions.',
+    hintAr: 'فرّق بين القوة (مدى التأين) والتركيز (كمية المذاب)؛ هل تظهر جزيئات غير متفككة في الصورة؟',
+    hintEn: 'Distinguish strength (extent of ionization) from concentration; are undissociated molecules left?',
+    explainAr: 'الحمض القوي يتأين بدرجة كبيرة (شبه كلي) في الماء سواء أكان محلوله مركزًا أم مخففًا.',
+    explainEn: 'A strong acid ionizes extensively in water regardless of whether its solution is dilute or concentrated.',
+    hintAudioClip: 'hint-ph',
+  },
+  {
+    index: 6,
+    id: 'q7-titration-burette',
+    topicAr: 'المعايرة الحمضية القاعدية',
+    topicEn: 'Acid-Base Titration',
+    promptAr: 'تأمّل الجهاز المثبّت على الحامل فوق الدورق المخروطي (ويمكنك النقر على السحاحة في الصورة): تُستخدم السحاحة في:',
+    promptEn: 'Examine the apparatus on the stand (or tap the burette on the image): a burette is used in:',
+    optionsAr: ['المعايرة', 'الترشيح', 'التبخير'],
+    optionsEn: ['Titration', 'Filtration', 'Evaporation'],
+    correctIndex: 0,
+    imageFile: 'images/quizzes/q7-titration-burette.webp',
+    hasGeneratedWebp: true,
+    overlayBadges: [
+      { ar: 'أداة مخبرية مدرّجة بصمام قطرات', en: 'Graduated tube with drop stopcock' },
+      { ar: 'اضغط على الأجزاء لاستكشافها', en: 'Tap hotspots to inspect parts' },
+    ],
+    altAr: 'نموذج ثلاثي الأبعاد لسحاحة زجاجية طويلة مدرّجة ذات صمام تقطير مثبّتة بحامل معدني فوق دورق مخروطي.',
+    altEn: '3D studio render of a tall graduated glass burette with stopcock valve mounted on a stand above a conical flask.',
+    hintAr: 'تُضيف السحاحة حجمًا دقيقًا ومقاسًا من محلول قياسي قطرةً بقطرة إلى محلول مجهول التركيز.',
+    hintEn: 'A burette delivers precise measured drops of standard solution into an unknown solution.',
+    explainAr: 'تُستخدم السحاحة في عملية المعايرة لقياس حجم المحلول القياسي المضاف بدقة حتى نقطة التكافؤ.',
+    explainEn: 'A burette is used in titration to deliver and measure exact volumes of standard solution to equivalence.',
+    hintAudioClip: 'hint-titrate',
+    hotspots: [
+      {
+        id: 'burette-part',
+        xPercent: 50,
+        yPercent: 34,
+        labelAr: 'السحاحة المدرّجة والصمام',
+        labelEn: 'Graduated Burette & Valve',
+        detailAr: 'تُستخدم لإضافة محلول قياسي بدقة في المعايرة — انقر لاختيار «المعايرة».',
+        detailEn: 'Delivers precise volumes in titration — click to select "Titration".',
+        mapsToOptionIndex: 0,
+      },
+      {
+        id: 'flask-part',
+        xPercent: 50,
+        yPercent: 75,
+        labelAr: 'الدورق المخروطي',
+        labelEn: 'Conical Flask',
+        detailAr: 'يحتوي على المحلول المجهول المراد تحديد تركيزه أثناء المعايرة.',
+        detailEn: 'Holds the unknown solution being analyzed during titration.',
+      },
+    ],
+  },
+  {
+    index: 7,
+    id: 'q8-ph-11-base',
+    topicAr: 'تفسير قراءة pH',
+    topicEn: 'Interpreting pH Readings',
+    promptAr: 'يعرض جهاز القياس المتصل بالكأس القيمة pH = 11؛ الرقم الهيدروجيني 11 يدل على:',
+    promptEn: 'The pH meter connected to the beaker displays pH = 11; a pH of 11 indicates:',
+    optionsAr: ['قاعدة', 'حمض', 'ماء نقي'],
+    optionsEn: ['Base', 'Acid', 'Pure water'],
+    correctIndex: 0,
+    imageFile: 'images/quizzes/q8-ph-11-solution.webp',
+    hasGeneratedWebp: true,
+    overlayBadges: [
+      { ar: 'قراءة الجهاز: pH = 11.0', en: 'Meter Reading: pH = 11.0' },
+      { ar: 'درجة الحرارة: 25°م', en: 'Temp: 25°C' },
+    ],
+    altAr: 'نموذج ثلاثي الأبعاد لكأس تحتوي على محلول صافٍ موصولة بمسبار وجهاز قياس رقمي يعرض القراءة pH = 11.0.',
+    altEn: '3D studio render of a clear beaker with an immersed sensor connected to a digital meter showing pH = 11.0.',
+    hintAr: 'هل القيمة 11 أكبر من 7 أم أصغر من 7 على مقياس الرقم الهيدروجيني؟',
+    hintEn: 'Is 11 greater than or less than 7 on the pH scale?',
+    explainAr: 'القيم الأكبر من 7 (من 7 إلى 14) تدل على محلول قاعدي يغلب فيه تركيز أيونات الهيدروكسيد [OH⁻].',
+    explainEn: 'Values above 7 (up to 14) indicate a basic solution where hydroxide [OH⁻] ions predominate.',
+    hintAudioClip: 'hint-ph',
+  },
+];
+
+export function getQuizImageUrl(imageFile: string): string {
+  const base = (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || '/';
+  const normalizedBase = base.endsWith('/') ? base : `${base}/`;
+  return `${normalizedBase}${imageFile.replace(/^\/+/, '')}`;
+}
+
+export function calculateQuizPercentage(answers: Record<number, number>, questions = QUIZ_QUESTIONS): number {
+  if (questions.length === 0) return 0;
+  let correct = 0;
+  questions.forEach((q, idx) => {
+    if (answers[idx] === q.correctIndex) correct++;
+  });
+  return Math.round((correct / questions.length) * 100);
+}
+
+export function getQuestionPrompt(q: QuizQuestionSpec, lang: Lang): string {
+  return lang === 'ar' ? q.promptAr : q.promptEn;
+}
