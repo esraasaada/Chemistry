@@ -255,6 +255,39 @@ export const MATCH_PAIRS: MatchPair[] = [
   },
 ];
 
+export const MATCH_PAIRS_THEORIES: MatchPair[] = [
+  {
+    id: 'theory-arrhenius-acid',
+    term: 'أرهينيوس (HCl في الماء)',
+    definition: 'يزيد تركيز أيونات الهيدروجين H⁺ أو الهيدرونيوم في الماء',
+    hint: 'نموذج أرهينيوس يشترط محلولًا مائيًا وتفككًا إلى H⁺ أو OH⁻.',
+  },
+  {
+    id: 'theory-arrhenius-base',
+    term: 'أرهينيوس (NaOH في الماء)',
+    definition: 'يزيد تركيز أيونات الهيدروكسيد OH⁻ عند ذوبانه في الماء',
+    hint: 'NaOH يحتوي على OH⁻ ويطلقها مباشرة في المحلول المائي.',
+  },
+  {
+    id: 'theory-bronsted-acid',
+    term: 'حمض برونستد–لوري (HCl + H₂O)',
+    definition: 'مادة تمنح بروتونًا H⁺ أثناء التفاعل الكيميائي',
+    hint: 'في التفاعل مع الماء، يمنح HCl بروتونًا H⁺ لجزيء الماء.',
+  },
+  {
+    id: 'theory-bronsted-base',
+    term: 'قاعدة برونستد–لوري (الأمونيا NH₃)',
+    definition: 'مادة تستقبل بروتونًا H⁺ لتكوّن أيون الأمونيوم NH₄⁺',
+    hint: 'تفسّر هذه النظرية سلوك الأمونيا القاعدي رغم غياب OH⁻ في صيغتها.',
+  },
+  {
+    id: 'theory-lewis-pair',
+    term: 'حمض وقاعدة لويس (BF₃ + NH₃)',
+    definition: 'الحمض مستقبل لزوج إلكتروني والقاعدة مانحة لزوج إلكتروني',
+    hint: 'نموذج لويس يشمل تفاعلات لا تتضمن انتقال بروتون H⁺.',
+  },
+];
+
 // 4. Neutralization Equations Builder
 export interface EquationRound {
   id: string;

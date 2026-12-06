@@ -1,6 +1,6 @@
 import type { LabSnapshot } from './tutorLab';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Pause, Play, RotateCcw, Square, Volume2, VolumeX } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, Gamepad2, Pause, Play, RotateCcw, Square, Volume2, VolumeX } from 'lucide-react';
 import {
   ResponsiveContainer,
   LineChart,
@@ -168,6 +168,14 @@ export function LabProgress({ lang = 'ar' }: { lang?: Lang }) {
   );
 }
 
+export interface LabPathwayProps {
+  lessonTitle: string;
+  nextStepLabel: string;
+  nextStepIcon?: 'game' | 'quiz';
+  onNextStep: () => void;
+  onReturnToLesson: () => void;
+}
+
 export default function AdvancedLab({
   mode,
   student,
@@ -175,6 +183,7 @@ export default function AdvancedLab({
   onLangChange,
   onTutorState,
   onActivity,
+  pathwayNext,
 }: {
   mode: LabMode;
   student: string;
@@ -182,6 +191,7 @@ export default function AdvancedLab({
   onLangChange: (lang: Lang) => void;
   onTutorState: (value: LabSnapshot | null) => void;
   onActivity?: () => void;
+  pathwayNext?: LabPathwayProps;
 }) {
   const isAr = lang === 'ar';
   const t = (ar: string, en: string) => (isAr ? ar : en);
@@ -211,6 +221,7 @@ export default function AdvancedLab({
   } | null>(null);
   const [store, setStore] = useState(initial);
   const [storageError, setStorageError] = useState(false);
+  const [justSaved, setJustSaved] = useState(false);
 
   const labAudio = useTutorVoice(lang, true, 0.92);
   const triggeredEventsRef = useRef<Set<string>>(new Set());
@@ -221,6 +232,7 @@ export default function AdvancedLab({
 
   useEffect(() => {
     triggeredEventsRef.current.clear();
+    setJustSaved(false);
   }, [mode]);
 
   useEffect(() => {
@@ -515,6 +527,7 @@ export default function AdvancedLab({
     try {
       localStorage.setItem(STORE, JSON.stringify(s));
       setStore(s);
+      setJustSaved(true);
       setStorageError(false);
       onActivity?.();
       setFeedback(
@@ -596,6 +609,13 @@ export default function AdvancedLab({
             {encourageMuted ? <VolumeX size={16} aria-hidden="true" /> : <Volume2 size={16} aria-hidden="true" />}
             {encourageMuted ? t('تشغيل صوت التشجيع', 'Unmute Encouragement') : t('كتم التشجيع', 'Mute Encouragement')}
           </button>
+
+          {pathwayNext && (
+            <button type="button" onClick={pathwayNext.onReturnToLesson}>
+              {isAr ? <ArrowRight size={16} aria-hidden="true" /> : <ArrowLeft size={16} aria-hidden="true" />}
+              {t('العودة إلى الدرس', 'Return to Lesson')}
+            </button>
+          )}
         </div>
       </div>
 
@@ -1119,6 +1139,28 @@ export default function AdvancedLab({
               {t('آخر نتيجة محفوظة:', 'Last saved pH:')} {store.results[mode]!.ph.toFixed(4)} •{' '}
               {new Date(store.results[mode]!.date).toLocaleString(isAr ? 'ar' : 'en-US', { timeZone: 'Asia/Dubai' })}
             </p>
+          </div>
+        )}
+
+        {pathwayNext && (justSaved || Boolean(store.results[mode])) && (
+          <div className="lab-success" style={{ marginTop: 12 }}>
+            <p style={{ margin: '0 0 10px', fontWeight: 800 }}>
+              {t(`الخطوة التالية في مسار «${pathwayNext.lessonTitle}» جاهزة:`, `Next step ready for "${pathwayNext.lessonTitle}":`)}
+            </p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+              <button type="button" className="primary" onClick={pathwayNext.onNextStep}>
+                {pathwayNext.nextStepIcon === 'game' ? (
+                  <Gamepad2 size={16} aria-hidden="true" />
+                ) : (
+                  <CheckCircle2 size={16} aria-hidden="true" />
+                )}
+                <span>{pathwayNext.nextStepLabel}</span>
+              </button>
+              <button type="button" onClick={pathwayNext.onReturnToLesson}>
+                {isAr ? <ArrowRight size={16} aria-hidden="true" /> : <ArrowLeft size={16} aria-hidden="true" />}
+                <span>{t('العودة إلى الدرس', 'Return to Lesson')}</span>
+              </button>
+            </div>
           </div>
         )}
       </section>

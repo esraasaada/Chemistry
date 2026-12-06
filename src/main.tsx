@@ -5,22 +5,22 @@ import AdvancedLab, { LabProgress } from "./AdvancedLab";
 import { Certificate } from "./Certificate";
 import { TeacherDashboard } from "./TeacherDashboard";
 import { AnimatedBackdrop } from "./AnimatedBackdrop";
-import { LabCharacter } from "./LabCharacters";
+import { HomeView } from "./HomeView";
 import { GamesCatalog, ActiveGameView } from "./GamesHub";
 import { QuizView, QuizResultsView } from "./QuizSection";
 import { LessonsCatalog, LessonBookReader } from "./LessonsBook";
-import { LESSON_BOOKS } from "./lessonsData";
+import { LessonMiniActivityView } from "./LessonMiniActivities";
+import { LESSON_BOOKS, LESSON_PATHWAYS, markPathwayStepDone } from "./lessonsData";
 import { calculateQuizPercentage } from "./quizData";
 import { buildCurrentStudentRecord, downloadStudentReportJson, touchLastActivity } from "./studentReport";
 import { getLessonAudioText, getLessonAudioUrl } from "./audioManifest";
 import { useTutorVoice, stopAllSpeech } from "./tutorVoice";
-import { Download, Pause, Play, RotateCcw, Sparkles, Square, Volume2 } from "lucide-react";
+import { Download, Sparkles } from "lucide-react";
 import React, { useState, useEffect, useMemo } from "react";
 import { createRoot } from "react-dom/client";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { solutions, phStrong, mixStrong, indicatorColor, equivalenceMl } from "./chemistry";
 import "./style.css";
-import heroImage from "./assets/chemistry-lab.webp";
 
 function initialMotionPref(): boolean {
   const saved = localStorage.getItem("motion");
@@ -68,6 +68,7 @@ function App() {
   const [score, H] = useState(Number(localStorage.getItem("score") || 0));
   const [game, G] = useState(0);
   const [points, J] = useState(Number(localStorage.getItem("points") || 0));
+  const [activePathway, setActivePathway] = useState<{ lessonIndex: number; stepIdx: number } | null>(null);
 
   useEffect(() => {
     localStorage.setItem("student", name);
@@ -84,6 +85,7 @@ function App() {
     if (page !== "الرئيسية" && lessonAudio.activeId === "welcome-ar") stopAllSpeech();
     if (page !== "لعبة" && lessonAudio.activeId?.startsWith("game-")) stopAllSpeech();
     if (page !== "الاختبارات" && page !== "النتيجة" && lessonAudio.activeId?.startsWith("quiz-")) stopAllSpeech();
+    if (page !== "نشاط-الدرس" && lessonAudio.activeId?.startsWith("mini-")) stopAllSpeech();
   }, [li, page, appLang]);
 
   const lessonSpeechId = `lesson-${li}-${appLang}`;
@@ -146,6 +148,56 @@ function App() {
     [name, done, score, points, profile.progress, reportTick],
   );
 
+  const pathwaySpec = activePathway
+    ? LESSON_PATHWAYS.find(p => p.lessonIndex === activePathway.lessonIndex) ?? null
+    : null;
+  const currentPathwayStep =
+    activePathway && pathwaySpec ? pathwaySpec.steps[activePathway.stepIdx] ?? null : null;
+  const nextPathwayStep =
+    activePathway && pathwaySpec ? pathwaySpec.steps[activePathway.stepIdx + 1] ?? null : null;
+
+  function launchPathwayStep(lessonIndex: number, stepIdx: number) {
+    const spec = LESSON_PATHWAYS.find(p => p.lessonIndex === lessonIndex);
+    const step = spec?.steps[stepIdx];
+    stopAllSpeech();
+    if (!step) {
+      setActivePathway(null);
+      L(lessonIndex);
+      P("درس");
+      return;
+    }
+    setActivePathway({ lessonIndex, stepIdx });
+    if (step.kind === "lab") {
+      B(step.labIndex ?? 0);
+      T(0);
+      P("المختبر");
+    } else if (step.kind === "game") {
+      G(step.gameIndex ?? 0);
+      P("لعبة");
+    } else if (step.kind === "mini-activity") {
+      P("نشاط-الدرس");
+    } else if (step.kind === "quiz") {
+      P("الاختبارات");
+    }
+  }
+
+  function returnToPathwayLesson() {
+    stopAllSpeech();
+    if (!activePathway) {
+      P("الدروس");
+      return;
+    }
+    const targetLessonIdx = activePathway.lessonIndex;
+    setActivePathway(null);
+    L(targetLessonIdx);
+    P("درس");
+  }
+
+  function navigateSection(targetPage: string) {
+    setActivePathway(null);
+    P(targetPage);
+  }
+
   const rootClass = ["app", dark ? "dark" : "", motion ? "" : "motion-off"].filter(Boolean).join(" ");
 
   return (
@@ -156,7 +208,7 @@ function App() {
         <strong>⚗️ عالم الحموض والقواعد</strong>
         <nav>
           {["الرئيسية", "الدروس", "المختبر", "الألعاب", "الاختبارات", "لوحتي", "المعلم"].map(x => (
-            <button key={x} className={page === x ? "active" : ""} onClick={() => P(x)}>
+            <button key={x} className={page === x ? "active" : ""} onClick={() => navigateSection(x)}>
               {x}
             </button>
           ))}
@@ -179,139 +231,46 @@ function App() {
 
       <main>
         {page === "الرئيسية" && (
-          <>
-            <section className="hero" aria-labelledby="hero-title">
-              <img
-                className="hero-image"
-                src={heroImage}
-                alt="مختبر كيميائي بأوعية زجاجية ومحاليل ملونة وجهاز قياس الرقم الهيدروجيني"
-                {...({ fetchpriority: "high" } as React.ImgHTMLAttributes<HTMLImageElement>)}
-              />
-              <div className="hero-shade" />
-              <div className="hero-molecules" aria-hidden="true">
-                <span>H₃O⁺</span>
-                <span>OH⁻</span>
-                <span>H₂O</span>
-              </div>
-
-              <div className="hero-grid">
-                <div className="hero-content">
-                  <span className="hero-eyebrow">
-                    <span /> اكتشف • جرّب • تعلّم
-                  </span>
-                  <h1 id="hero-title">
-                    عالم الحموض <br />
-                    <span>والقواعد</span>
-                  </h1>
-                  <p className="hero-welcome-banner">
-                    أهلًا بكم يا أبطال الكيمياء! في «عالم الحموض والقواعد»، ستجرّبون بأنفسكم وتكتشفون كيف تساعدنا الكيمياء على فهم ما يحدث حولنا.
-                  </p>
-                  <div className="hero-welcome-audio">
-                    {!isWelcomeAudioActive ? (
-                      <button type="button" className="audio-btn hero-listen-btn" onClick={playWelcomeAudio}>
-                        <Volume2 size={18} aria-hidden="true" />
-                        استمع للترحيب
-                      </button>
-                    ) : (
-                      <>
-                        <button type="button" className="audio-btn hero-listen-btn active" onClick={lessonAudio.pause}>
-                          {lessonAudio.status === "paused" ? (
-                            <>
-                              <Play size={16} aria-hidden="true" /> استئناف
-                            </>
-                          ) : (
-                            <>
-                              <Pause size={16} aria-hidden="true" /> إيقاف مؤقت
-                            </>
-                          )}
-                        </button>
-                        <button type="button" className="audio-btn" onClick={lessonAudio.stop}>
-                          <Square size={15} aria-hidden="true" /> إيقاف
-                        </button>
-                        <button type="button" className="audio-btn" onClick={playWelcomeAudio}>
-                          <RotateCcw size={15} aria-hidden="true" /> إعادة
-                        </button>
-                      </>
-                    )}
-                    {welcomeVoiceTried && lessonAudio.source !== "mp3" && lessonAudio.voiceNotice && (
-                      <span className="voice-notice-inline" role="status">
-                        {lessonAudio.voiceNotice}
-                      </span>
-                    )}
-                  </div>
-                  <p className="hero-subtitle">رحلة تفاعلية في الكيمياء</p>
-                  <p className="hero-description">
-                    من أول سؤال إلى لحظة الاكتشاف،
-                    <br />
-                    عِش الكيمياء بالتجربة والاستكشاف.
-                  </p>
-                  <p className="hero-author">
-                    <strong>إعداد المعلم: عمر فرج الله</strong>
-                  </p>
-                  <div className="hero-actions">
-                    <label className="student-label" htmlFor="student-name">
-                      لنجعل الرحلة باسمك <span>(اختياري)</span>
-                    </label>
-                    <input
-                      id="student-name"
-                      autoComplete="given-name"
-                      placeholder="اكتب اسم الطالب"
-                      value={name}
-                      onChange={e => N(e.target.value)}
-                    />
-                    <button className="primary hero-start" onClick={() => P("الدروس")}>
-                      ابدأ رحلتك العلمية <span aria-hidden="true">←</span>
-                    </button>
-                  </div>
-                  <div className="hero-meta">
-                    <span>٨ دروس تفاعلية</span>
-                    <i />
-                    <span>مختبر افتراضي ثنائي اللغة</span>
-                    <i />
-                    <span>تعلّم بالاستكشاف</span>
-                  </div>
-                </div>
-
-                <div className="hero-character-card">
-                  <LabCharacter variant="welcome" lang={appLang} className="hero-character" />
-                  <p className="hero-character-caption">أهلاً بك في المختبر الافتراضي الآمن!</p>
-                </div>
-              </div>
-
-              <div className="hero-caption" aria-hidden="true">
-                <span /> مساحة للاكتشاف العلمي <b>pH · 0 — 14</b>
-              </div>
-            </section>
-
-            <div className="home-intro">
-              <div>
-                <span className="section-eyebrow">رحلتك تبدأ هنا</span>
-                <h2>كل اكتشاف يبدأ بسؤال</h2>
-              </div>
-              <p>اختر وجهتك، وانطلق لاستكشاف عالم الكيمياء.</p>
-            </div>
-
-            <div className="cards">
-              {[
-                ["📚", "٨ دروس تفاعلية", "الدروس"],
-                ["🧪", "مختبر افتراضي", "المختبر"],
-                ["🎮", "تحديات تعليمية", "الألعاب"],
-                ["📝", "اختبارات وتقويم", "الاختبارات"],
-              ].map(x => (
-                <article key={x[2]} onClick={() => P(x[2])}>
-                  <span>{x[0]}</span>
-                  <h3>{x[1]}</h3>
-                  <p>اضغط للاستكشاف</p>
-                </article>
-              ))}
-            </div>
-          </>
+          <HomeView
+            studentName={name}
+            onChangeStudentName={N}
+            done={done}
+            quizScore={score}
+            gamePoints={points}
+            appLang={appLang}
+            isWelcomeAudioActive={isWelcomeAudioActive}
+            welcomeAudioStatus={lessonAudio.status}
+            welcomeVoiceTried={welcomeVoiceTried}
+            welcomeAudioSource={lessonAudio.source}
+            welcomeVoiceNotice={lessonAudio.voiceNotice}
+            onPlayWelcomeAudio={playWelcomeAudio}
+            onPauseWelcomeAudio={lessonAudio.pause}
+            onStopWelcomeAudio={lessonAudio.stop}
+            onExecuteResume={target => {
+              if (target.type === "pathway") {
+                launchPathwayStep(target.lessonIndex, target.stepIdx);
+              } else if (target.type === "lesson") {
+                setActivePathway(null);
+                L(target.lessonIndex);
+                P("درس");
+              } else {
+                navigateSection(target.page);
+              }
+            }}
+            onOpenLesson={idx => {
+              setActivePathway(null);
+              L(idx);
+              P("درس");
+            }}
+            onNavigateSection={targetPage => navigateSection(targetPage)}
+          />
         )}
 
         {page === "الدروس" && (
           <LessonsCatalog
             done={done}
             onOpenLesson={idx => {
+              setActivePathway(null);
               L(idx);
               P("درس");
             }}
@@ -333,9 +292,12 @@ function App() {
               S([...new Set([...done, idx])]);
               touchLastActivity(false);
               setReportTick(t => t + 1);
+              setActivePathway(null);
               P("الدروس");
             }}
+            onStartPathway={idx => launchPathwayStep(idx, 0)}
             onNavigateAction={target => {
+              setActivePathway(null);
               if (target.targetPage === "المختبر") {
                 B(target.labIndex ?? 0);
                 T(0);
@@ -345,9 +307,37 @@ function App() {
                 P("لعبة");
               }
             }}
-            onBackToCatalog={() => P("الدروس")}
+            onBackToCatalog={() => {
+              setActivePathway(null);
+              P("الدروس");
+            }}
           />
         )}
+
+        {page === "نشاط-الدرس" &&
+          activePathway &&
+          currentPathwayStep?.kind === "mini-activity" &&
+          currentPathwayStep.miniActivityId && (
+            <LessonMiniActivityView
+              activityId={currentPathwayStep.miniActivityId}
+              lang={appLang}
+              nextStepLabel={
+                appLang === "ar"
+                  ? nextPathwayStep?.buttonLabelAr || "اختبر فهمك"
+                  : nextPathwayStep?.buttonLabelEn || "Check Understanding"
+              }
+              onComplete={() => {
+                markPathwayStepDone(activePathway.lessonIndex, activePathway.stepIdx);
+                touchLastActivity(false);
+                setReportTick(t => t + 1);
+              }}
+              onNextStep={() => {
+                markPathwayStepDone(activePathway.lessonIndex, activePathway.stepIdx);
+                launchPathwayStep(activePathway.lessonIndex, activePathway.stepIdx + 1);
+              }}
+              onReturnToLesson={returnToPathwayLesson}
+            />
+          )}
 
         {page === "المختبر" && (
           <>
@@ -383,6 +373,25 @@ function App() {
                 lang={appLang}
                 onLangChange={setAppLang}
                 onTutorState={setLabSnapshot}
+                pathwayNext={
+                  activePathway &&
+                  currentPathwayStep?.kind === "lab" &&
+                  currentPathwayStep.labIndex === lab
+                    ? {
+                        lessonTitle: LESSON_BOOKS[activePathway.lessonIndex]?.title || "",
+                        nextStepLabel:
+                          appLang === "ar"
+                            ? nextPathwayStep?.buttonLabelAr || "العودة إلى الدرس"
+                            : nextPathwayStep?.buttonLabelEn || "Return to Lesson",
+                        nextStepIcon: nextPathwayStep?.kind === "game" ? "game" : "quiz",
+                        onNextStep: () => {
+                          markPathwayStepDone(activePathway.lessonIndex, activePathway.stepIdx);
+                          launchPathwayStep(activePathway.lessonIndex, activePathway.stepIdx + 1);
+                        },
+                        onReturnToLesson: returnToPathwayLesson,
+                      }
+                    : undefined
+                }
                 onActivity={() => {
                   touchLastActivity(false);
                   setReportTick(t => t + 1);
@@ -507,6 +516,7 @@ function App() {
           <GamesCatalog
             totalPoints={points}
             onOpenGame={idx => {
+              setActivePathway(null);
               G(idx);
               P("لعبة");
             }}
@@ -516,14 +526,40 @@ function App() {
         {page === "لعبة" && (
           <ActiveGameView
             gameIndex={game}
+            variant={
+              activePathway && currentPathwayStep?.kind === "game" && currentPathwayStep.gameIndex === game
+                ? currentPathwayStep.gameVariant || "default"
+                : "default"
+            }
             totalPoints={points}
             motionEnabled={motion}
+            pathwayNext={
+              activePathway && currentPathwayStep?.kind === "game" && currentPathwayStep.gameIndex === game
+                ? {
+                    lessonTitle: LESSON_BOOKS[activePathway.lessonIndex]?.title || "",
+                    nextStepLabel: nextPathwayStep?.buttonLabelAr || "العودة إلى الدرس",
+                    onNextStep: () => {
+                      markPathwayStepDone(activePathway.lessonIndex, activePathway.stepIdx);
+                      launchPathwayStep(activePathway.lessonIndex, activePathway.stepIdx + 1);
+                    },
+                    onReturnToLesson: returnToPathwayLesson,
+                  }
+                : undefined
+            }
             onAddPoints={delta => {
               J(prev => prev + delta);
               touchLastActivity(false);
               setReportTick(t => t + 1);
             }}
-            onBack={() => P("الألعاب")}
+            onCompleteGame={() => {
+              if (activePathway && currentPathwayStep?.kind === "game" && currentPathwayStep.gameIndex === game) {
+                markPathwayStepDone(activePathway.lessonIndex, activePathway.stepIdx);
+              }
+            }}
+            onBack={() => {
+              setActivePathway(null);
+              P("الألعاب");
+            }}
           />
         )}
 
@@ -535,6 +571,24 @@ function App() {
             onSelectAnswer={(qIndex, optionIndex) => F(prev => ({ ...prev, [qIndex]: optionIndex }))}
             onFinish={finishQuiz}
             onReset={() => F({})}
+            focusedLessonIndex={
+              activePathway && currentPathwayStep?.kind === "quiz"
+                ? currentPathwayStep.quizLessonIndex ?? activePathway.lessonIndex
+                : null
+            }
+            onReturnToLesson={
+              activePathway && currentPathwayStep?.kind === "quiz" ? returnToPathwayLesson : undefined
+            }
+            onSwitchToFullQuiz={
+              activePathway && currentPathwayStep?.kind === "quiz"
+                ? () => setActivePathway(null)
+                : undefined
+            }
+            onCompleteFocusedQuiz={lessonIdx => {
+              if (activePathway) {
+                markPathwayStepDone(lessonIdx, activePathway.stepIdx);
+              }
+            }}
           />
         )}
 
@@ -546,7 +600,7 @@ function App() {
             score={score}
             onRetake={() => {
               F({});
-              P("الاختبارات");
+              navigateSection("الاختبارات");
             }}
           />
         )}
@@ -621,7 +675,7 @@ function App() {
         page={page}
         lab={page === "المختبر" && [0, 2, 3].includes(lab) ? labSnapshot : null}
         request={tutorRequest}
-        navigate={P}
+        navigate={navigateSection}
         onActivity={() => {
           touchLastActivity(false);
           setReportTick(t => t + 1);

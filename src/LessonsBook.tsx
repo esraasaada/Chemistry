@@ -14,7 +14,9 @@ import {
 } from 'lucide-react';
 import {
   LESSON_BOOKS,
+  LESSON_PATHWAYS,
   getLessonCoverUrl,
+  loadCompletedPathwaySteps,
   loadSavedLessonPages,
   saveLessonPage,
   type LessonActionTarget,
@@ -514,7 +516,7 @@ function LessonDiagramSvg({ diagramId, forCover = false }: { diagramId: LessonDi
   }
 }
 
-function LessonCoverMedia({ book }: { book: LessonBookSpec }) {
+export function LessonCoverMedia({ book }: { book: LessonBookSpec }) {
   if (book.hasGeneratedWebp) {
     return (
       <img
@@ -615,6 +617,7 @@ interface LessonBookReaderProps {
   onAskTutor: () => void;
   onCompleteLesson: (lessonIndex: number) => void;
   onNavigateAction: (target: LessonActionTarget) => void;
+  onStartPathway: (lessonIndex: number) => void;
   onBackToCatalog: () => void;
 }
 
@@ -630,6 +633,7 @@ export function LessonBookReader({
   onAskTutor,
   onCompleteLesson,
   onNavigateAction,
+  onStartPathway,
   onBackToCatalog,
 }: LessonBookReaderProps) {
   const book = LESSON_BOOKS[lessonIndex] ?? LESSON_BOOKS[0];
@@ -956,36 +960,61 @@ export function LessonBookReader({
                     </div>
                   )}
 
-                  <div className="book-action-links">
-                    <button type="button" onClick={() => onNavigateAction(book.practiceLink)}>
-                      {book.practiceLink.targetPage === 'المختبر' ? (
-                        <FlaskConical size={16} aria-hidden="true" />
-                      ) : (
-                        <Gamepad2 size={16} aria-hidden="true" />
-                      )}
-                      <span>{book.practiceLink.label}</span>
-                    </button>
+                  {(() => {
+                    const pathway = LESSON_PATHWAYS[book.index];
+                    const completedMap = loadCompletedPathwaySteps();
+                    const isArLang = appLang === 'ar';
+                    if (!pathway) return null;
+                    const pathwayStartedOrDone = pathway.steps.some(
+                      (_, sIdx) => completedMap[`${book.index}:${sIdx}`],
+                    );
+                    return (
+                      <div className="book-next-step-card">
+                        <div className="book-next-step-head">
+                          <strong>{isArLang ? 'خطوتك التالية' : 'Your Next Step'}</strong>
+                          {pathwayStartedOrDone && (
+                            <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#047857' }}>
+                              ✓ {isArLang ? 'مسار مفعّل' : 'Progress saved'}
+                            </span>
+                          )}
+                        </div>
+                        <p>{isArLang ? pathway.nextSummaryAr : pathway.nextSummaryEn}</p>
+                        <div className="book-action-links">
+                          <button
+                            type="button"
+                            className="primary"
+                            onClick={() => {
+                              saveLessonPage(book.index, pageIdx);
+                              onStartPathway(book.index);
+                            }}
+                          >
+                            {pathway.nextIcon === 'game' ? (
+                              <Gamepad2 size={17} aria-hidden="true" />
+                            ) : (
+                              <FlaskConical size={17} aria-hidden="true" />
+                            )}
+                            <span>{isArLang ? pathway.nextButtonLabelAr : pathway.nextButtonLabelEn}</span>
+                          </button>
 
-                    {book.secondaryLink && (
-                      <button type="button" onClick={() => onNavigateAction(book.secondaryLink!)}>
-                        {book.secondaryLink.targetPage === 'المختبر' ? (
-                          <FlaskConical size={16} aria-hidden="true" />
-                        ) : (
-                          <Gamepad2 size={16} aria-hidden="true" />
-                        )}
-                        <span>{book.secondaryLink.label}</span>
-                      </button>
-                    )}
-
-                    <button
-                      type="button"
-                      className="primary"
-                      onClick={() => onCompleteLesson(book.index)}
-                    >
-                      <CheckCircle2 size={17} aria-hidden="true" />
-                      <span>{isAlreadyDone ? '✓ تم إتمام الدرس' : 'أنهيت هذا الدرس ✓'}</span>
-                    </button>
-                  </div>
+                          <button
+                            type="button"
+                            onClick={() => onCompleteLesson(book.index)}
+                          >
+                            <CheckCircle2 size={17} aria-hidden="true" />
+                            <span>
+                              {isAlreadyDone
+                                ? isArLang
+                                  ? '✓ تم إتمام الدرس'
+                                  : '✓ Lesson Completed'
+                                : isArLang
+                                  ? 'أنهيت هذا الدرس ✓'
+                                  : 'Complete Lesson ✓'}
+                            </span>
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </>
               )}
             </div>

@@ -12,12 +12,14 @@ import {
   X,
 } from 'lucide-react';
 import {
+  LESSON_FOCUS_QUIZZES,
   QUIZ_QUESTIONS,
   calculateQuizPercentage,
   getQuizImageUrl,
   type QuizHotspot,
   type QuizQuestionSpec,
 } from './quizData';
+import { LESSON_BOOKS } from './lessonsData';
 import type { Lang } from './tutorScience';
 import { playAudioClip, stopAllSpeech } from './tutorVoice';
 import './quiz.css';
@@ -383,6 +385,10 @@ interface QuizViewProps {
   onSelectAnswer: (qIndex: number, optionIndex: number) => void;
   onFinish: () => void;
   onReset: () => void;
+  focusedLessonIndex?: number | null;
+  onReturnToLesson?: () => void;
+  onSwitchToFullQuiz?: () => void;
+  onCompleteFocusedQuiz?: (lessonIndex: number) => void;
 }
 
 export function QuizView({
@@ -392,9 +398,18 @@ export function QuizView({
   onSelectAnswer,
   onFinish,
   onReset,
+  focusedLessonIndex = null,
+  onReturnToLesson,
+  onSwitchToFullQuiz,
+  onCompleteFocusedQuiz,
 }: QuizViewProps) {
   const isAr = lang === 'ar';
+  const isFocused = typeof focusedLessonIndex === 'number' && Boolean(LESSON_FOCUS_QUIZZES[focusedLessonIndex]);
+  const focusedBook = isFocused ? LESSON_BOOKS[focusedLessonIndex!] : null;
+  const questionList = isFocused ? LESSON_FOCUS_QUIZZES[focusedLessonIndex!] : QUIZ_QUESTIONS;
+
   const [mode, setMode] = useState<QuizMode>('practice');
+  const [focusedAnswers, setFocusedAnswers] = useState<Record<number, number>>({});
   const [currentIdx, setCurrentIdx] = useState(0);
   const [showReview, setShowReview] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -402,11 +417,21 @@ export function QuizView({
   const [activeHotspots, setActiveHotspots] = useState<Record<number, QuizHotspot | null>>({});
   const playedEventRef = useRef<Set<string>>(new Set());
 
-  const totalQuestions = QUIZ_QUESTIONS.length;
-  const q = QUIZ_QUESTIONS[currentIdx];
-  const answeredCount = QUIZ_QUESTIONS.filter((_, i) => answers[i] !== undefined).length;
+  useEffect(() => {
+    setCurrentIdx(0);
+    setShowReview(false);
+    setFocusedAnswers({});
+    setActiveHotspots({});
+    playedEventRef.current.clear();
+  }, [focusedLessonIndex]);
+
+  const effectiveMode: QuizMode = isFocused ? 'practice' : mode;
+  const activeAnswers = isFocused ? focusedAnswers : answers;
+  const totalQuestions = questionList.length;
+  const q = questionList[currentIdx] || questionList[0];
+  const answeredCount = questionList.filter((_, i) => activeAnswers[i] !== undefined).length;
   const progressFraction = (currentIdx + 1) / totalQuestions;
-  const permutation = OPTION_PERMUTATIONS[currentIdx] ?? [0, 1, 2];
+  const permutation = OPTION_PERMUTATIONS[currentIdx % OPTION_PERMUTATIONS.length] ?? [0, 1, 2];
 
   useEffect(() => {
     if (!zoomOpen) return;
@@ -425,8 +450,20 @@ export function QuizView({
   }
 
   function handleOptionSelect(originalOptIndex: number) {
-    onSelectAnswer(currentIdx, originalOptIndex);
-    if (mode !== 'practice') return;
+    if (isFocused) {
+      const nextFocused = { ...focusedAnswers, [currentIdx]: originalOptIndex };
+      setFocusedAnswers(nextFocused);
+      if (
+        focusedLessonIndex !== null &&
+        questionList.every((item, idx) => nextFocused[idx] === item.correctIndex)
+      ) {
+        onCompleteFocusedQuiz?.(focusedLessonIndex);
+      }
+    } else {
+      onSelectAnswer(currentIdx, originalOptIndex);
+    }
+
+    if (effectiveMode !== 'practice') return;
 
     const isCorrect = originalOptIndex === q.correctIndex;
     if (isCorrect) {
@@ -464,47 +501,94 @@ export function QuizView({
     setActiveHotspots({});
     setShowReview(false);
     setCurrentIdx(0);
-    onReset();
+    if (isFocused) {
+      setFocusedAnswers({});
+    } else {
+      onReset();
+    }
   }
 
-  const selectedOriginal = answers[currentIdx];
+  const selectedOriginal = activeAnswers[currentIdx];
   const hasSelection = selectedOriginal !== undefined;
-  const practiceIsCorrect = mode === 'practice' && hasSelection && selectedOriginal === q.correctIndex;
-  const practiceIsWrong = mode === 'practice' && hasSelection && selectedOriginal !== q.correctIndex;
+  const practiceIsCorrect = effectiveMode === 'practice' && hasSelection && selectedOriginal === q.correctIndex;
+  const practiceIsWrong = effectiveMode === 'practice' && hasSelection && selectedOriginal !== q.correctIndex;
+  const focusedCorrectCount = isFocused
+    ? questionList.filter((item, idx) => activeAnswers[idx] === item.correctIndex).length
+    : 0;
 
   return (
     <section className="quiz-shell" dir={isAr ? 'rtl' : 'ltr'} lang={lang}>
       {/* Top Toolbar */}
       <div className="quiz-header-card">
         <div>
-          <h1>{isAr ? 'الاختبار التفاعلي المصوّر' : 'Interactive Visual Quiz'}</h1>
+          <h1>
+            {isFocused && focusedBook
+              ? isAr
+                ? `اختبر فهمك: ${focusedBook.title}`
+                : `Check Understanding: ${focusedBook.title}`
+              : isAr
+                ? 'الاختبار التفاعلي المصوّر'
+                : 'Interactive Visual Quiz'}
+          </h1>
           <p>
-            {isAr
-              ? 'اقرأ المعطيات في كل شكل علمي بعناية واختر الإجابة المناسبة، ثم راجع إجاباتك قبل تسليم النتيجة.'
-              : 'Read the data in each 3D science visual, choose your answer, and review before submitting.'}
+            {isFocused
+              ? isAr
+                ? 'أسئلة مركّزة مرتبطة بالدرس وتجربته العملية مع تغذية راجعة فورية، ويمكنك العودة للدرس في أي وقت.'
+                : 'Lesson-focused practice questions with instant feedback; return to your lesson page anytime.'
+              : isAr
+                ? 'اقرأ المعطيات في كل شكل علمي بعناية واختر الإجابة المناسبة، ثم راجع إجاباتك قبل تسليم النتيجة.'
+                : 'Read the data in each 3D science visual, choose your answer, and review before submitting.'}
           </p>
         </div>
 
         <div className="quiz-toolbar">
-          <div className="quiz-mode-switch" role="group" aria-label={isAr ? 'وضع الاختبار' : 'Quiz Mode'}>
-            <button
-              type="button"
-              className={mode === 'practice' ? 'active' : ''}
-              onClick={() => {
-                setMode('practice');
-                setShowReview(false);
-              }}
-            >
-              {isAr ? 'وضع التدريب' : 'Practice Mode'}
-            </button>
-            <button
-              type="button"
-              className={mode === 'graded' ? 'active' : ''}
-              onClick={() => setMode('graded')}
-            >
-              {isAr ? 'الاختبار المقوّم' : 'Graded Quiz'}
-            </button>
-          </div>
+          {isFocused ? (
+            <>
+              {onReturnToLesson && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    stopAllSpeech();
+                    onReturnToLesson();
+                  }}
+                >
+                  {isAr ? <ArrowRight size={16} aria-hidden="true" /> : <ArrowLeft size={16} aria-hidden="true" />}
+                  <span>{isAr ? 'العودة إلى الدرس' : 'Return to Lesson'}</span>
+                </button>
+              )}
+              {onSwitchToFullQuiz && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    stopAllSpeech();
+                    onSwitchToFullQuiz();
+                  }}
+                >
+                  <span>{isAr ? 'الاختبار الشامل (8 أسئلة)' : 'Full Quiz (8 Questions)'}</span>
+                </button>
+              )}
+            </>
+          ) : (
+            <div className="quiz-mode-switch" role="group" aria-label={isAr ? 'وضع الاختبار' : 'Quiz Mode'}>
+              <button
+                type="button"
+                className={mode === 'practice' ? 'active' : ''}
+                onClick={() => {
+                  setMode('practice');
+                  setShowReview(false);
+                }}
+              >
+                {isAr ? 'وضع التدريب' : 'Practice Mode'}
+              </button>
+              <button
+                type="button"
+                className={mode === 'graded' ? 'active' : ''}
+                onClick={() => setMode('graded')}
+              >
+                {isAr ? 'الاختبار المقوّم' : 'Graded Quiz'}
+              </button>
+            </div>
+          )}
 
           <div className="quiz-mode-switch" role="group" aria-label={isAr ? 'لغة الاختبار' : 'Language'}>
             <button
@@ -555,9 +639,9 @@ export function QuizView({
         </div>
 
         <div className="quiz-stepper-dots">
-          {QUIZ_QUESTIONS.map((item, idx) => {
+          {questionList.map((item, idx) => {
             const isCurrent = !showReview && idx === currentIdx;
-            const isAnswered = answers[idx] !== undefined;
+            const isAnswered = activeAnswers[idx] !== undefined;
             return (
               <button
                 key={item.id}
@@ -576,67 +660,145 @@ export function QuizView({
             onClick={() => setShowReview(true)}
             style={{ paddingInline: '12px' }}
           >
-            {isAr ? 'المراجعة' : 'Review'}
+            {isFocused ? (isAr ? 'النتيجة' : 'Summary') : isAr ? 'المراجعة' : 'Review'}
           </button>
         </div>
       </div>
 
-      {/* Main Content: Pre-Submit Review OR Single Question Stage */}
+      {/* Main Content: Review / Focused Summary OR Single Question Stage */}
       {showReview ? (
-        <div className="quiz-review-card">
-          <h2 style={{ marginTop: 0 }}>
-            {isAr ? 'مراجعة الإجابات قبل التسليم' : 'Review Answers Before Submitting'}
-          </h2>
-          <p style={{ margin: '0 0 12px', opacity: 0.85 }}>
-            {answeredCount < totalQuestions
-              ? isAr
-                ? `تبقّى ${totalQuestions - answeredCount} سؤال لم تُجب عنه بعد. يمكنك النقر على أي بطاقة لتعديل إجابتك قبل التسليم.`
-                : `${totalQuestions - answeredCount} question(s) are still unanswered. Click any card below to revise before submitting.`
-              : isAr
-                ? 'أجبت عن جميع الأسئلة. راجع اختياراتك ثم اضغط تسليم لعرض النتيجة.'
-                : 'All questions are answered. Review your choices and submit to grade.'}
-          </p>
+        isFocused ? (
+          <div className="quiz-review-card">
+            <h2 style={{ marginTop: 0 }}>
+              {isAr
+                ? `ملخّص «اختبر فهمك»: ${focusedCorrectCount} من ${totalQuestions} صحيحة`
+                : `Focus Check Summary: ${focusedCorrectCount} / ${totalQuestions} correct`}
+            </h2>
+            <p style={{ margin: '0 0 14px', opacity: 0.88 }}>
+              {focusedCorrectCount === totalQuestions
+                ? isAr
+                  ? 'أحسنت! أتقنت أسئلة هذا الدرس ويمكنك العودة إليه أو الانتقال للاختبار الشامل لاحقًا.'
+                  : 'Well done! You mastered this lesson check and can return to your lesson or open the full quiz.'
+                : isAr
+                  ? 'يمكنك الضغط على أي بطاقة لتعديل إجابتك أو العودة إلى الدرس لمراجعة الشرح.'
+                  : 'Click any card to review your answer, or return to the lesson anytime.'}
+            </p>
 
-          <div className="quiz-review-grid">
-            {QUIZ_QUESTIONS.map((item, idx) => {
-              const chosenIdx = answers[idx];
-              const isMissing = chosenIdx === undefined;
-              const chosenLabel =
-                chosenIdx === undefined
-                  ? isAr
-                    ? 'لم يتم الاختيار بعد'
-                    : 'Not answered yet'
-                  : isAr
-                    ? item.optionsAr[chosenIdx]
-                    : item.optionsEn[chosenIdx];
-              return (
+            <div className="quiz-review-grid">
+              {questionList.map((item, idx) => {
+                const chosenIdx = activeAnswers[idx];
+                const isRight = chosenIdx === item.correctIndex;
+                const chosenLabel =
+                  chosenIdx === undefined
+                    ? isAr
+                      ? 'لم يتم الاختيار بعد'
+                      : 'Not answered yet'
+                    : isAr
+                      ? item.optionsAr[chosenIdx]
+                      : item.optionsEn[chosenIdx];
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`quiz-review-item${chosenIdx === undefined || !isRight ? ' missing' : ''}`}
+                    onClick={() => switchQuestion(idx)}
+                  >
+                    <strong style={{ fontSize: '13.5px' }}>
+                      {idx + 1}. {isAr ? item.topicAr : item.topicEn} {isRight ? '✓' : ''}
+                    </strong>
+                    <span style={{ fontSize: '14px', fontWeight: 700 }}>{chosenLabel}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="quiz-nav-row">
+              {onReturnToLesson && (
                 <button
-                  key={item.id}
                   type="button"
-                  className={`quiz-review-item${isMissing ? ' missing' : ''}`}
-                  onClick={() => switchQuestion(idx)}
+                  className="primary"
+                  onClick={() => {
+                    stopAllSpeech();
+                    if (focusedLessonIndex !== null) {
+                      onCompleteFocusedQuiz?.(focusedLessonIndex);
+                    }
+                    onReturnToLesson();
+                  }}
                 >
-                  <strong style={{ fontSize: '13.5px' }}>
-                    {idx + 1}. {isAr ? item.topicAr : item.topicEn}
-                  </strong>
-                  <span style={{ fontSize: '14px', fontWeight: 700 }}>{chosenLabel}</span>
+                  {isAr ? <ArrowRight size={16} aria-hidden="true" /> : <ArrowLeft size={16} aria-hidden="true" />}
+                  <span>{isAr ? 'العودة إلى الدرس' : 'Return to Lesson'}</span>
                 </button>
-              );
-            })}
+              )}
+              {onSwitchToFullQuiz && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    stopAllSpeech();
+                    onSwitchToFullQuiz();
+                  }}
+                >
+                  <CheckCircle2 size={16} aria-hidden="true" />
+                  <span>{isAr ? 'الانتقال إلى الاختبار الشامل (8 أسئلة)' : 'Go to Full Exam (8 Questions)'}</span>
+                </button>
+              )}
+            </div>
           </div>
+        ) : (
+          <div className="quiz-review-card">
+            <h2 style={{ marginTop: 0 }}>
+              {isAr ? 'مراجعة الإجابات قبل التسليم' : 'Review Answers Before Submitting'}
+            </h2>
+            <p style={{ margin: '0 0 12px', opacity: 0.85 }}>
+              {answeredCount < totalQuestions
+                ? isAr
+                  ? `تبقّى ${totalQuestions - answeredCount} سؤال لم تُجب عنه بعد. يمكنك النقر على أي بطاقة لتعديل إجابتك قبل التسليم.`
+                  : `${totalQuestions - answeredCount} question(s) are still unanswered. Click any card below to revise before submitting.`
+                : isAr
+                  ? 'أجبت عن جميع الأسئلة. راجع اختياراتك ثم اضغط تسليم لعرض النتيجة.'
+                  : 'All questions are answered. Review your choices and submit to grade.'}
+            </p>
 
-          <div className="quiz-nav-row">
-            <button type="button" onClick={() => setShowReview(false)}>
-              {isAr ? <ArrowRight size={16} aria-hidden="true" /> : <ArrowLeft size={16} aria-hidden="true" />}
-              <span>{isAr ? 'العودة إلى الأسئلة' : 'Back to Questions'}</span>
-            </button>
+            <div className="quiz-review-grid">
+              {questionList.map((item, idx) => {
+                const chosenIdx = activeAnswers[idx];
+                const isMissing = chosenIdx === undefined;
+                const chosenLabel =
+                  chosenIdx === undefined
+                    ? isAr
+                      ? 'لم يتم الاختيار بعد'
+                      : 'Not answered yet'
+                    : isAr
+                      ? item.optionsAr[chosenIdx]
+                      : item.optionsEn[chosenIdx];
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`quiz-review-item${isMissing ? ' missing' : ''}`}
+                    onClick={() => switchQuestion(idx)}
+                  >
+                    <strong style={{ fontSize: '13.5px' }}>
+                      {idx + 1}. {isAr ? item.topicAr : item.topicEn}
+                    </strong>
+                    <span style={{ fontSize: '14px', fontWeight: 700 }}>{chosenLabel}</span>
+                  </button>
+                );
+              })}
+            </div>
 
-            <button type="button" className="primary" onClick={onFinish}>
-              <CheckCircle2 size={17} aria-hidden="true" />
-              <span>{isAr ? 'تسليم الاختبار وعرض النتيجة' : 'Submit & Grade Quiz'}</span>
-            </button>
+            <div className="quiz-nav-row">
+              <button type="button" onClick={() => setShowReview(false)}>
+                {isAr ? <ArrowRight size={16} aria-hidden="true" /> : <ArrowLeft size={16} aria-hidden="true" />}
+                <span>{isAr ? 'العودة إلى الأسئلة' : 'Back to Questions'}</span>
+              </button>
+
+              <button type="button" className="primary" onClick={onFinish}>
+                <CheckCircle2 size={17} aria-hidden="true" />
+                <span>{isAr ? 'تسليم الاختبار وعرض النتيجة' : 'Submit & Grade Quiz'}</span>
+              </button>
+            </div>
           </div>
-        </div>
+        )
       ) : (
         <article key={q.id} className="quiz-stage-card">
           <QuizVisualStage
@@ -662,7 +824,7 @@ export function QuizView({
                 const isSelected = selectedOriginal === origIdx;
                 let stateClass = '';
                 if (isSelected) {
-                  if (mode === 'practice') {
+                  if (effectiveMode === 'practice') {
                     stateClass = origIdx === q.correctIndex ? ' practice-correct' : ' practice-wrong';
                   } else {
                     stateClass = ' selected';
@@ -678,10 +840,10 @@ export function QuizView({
                     onClick={() => handleOptionSelect(origIdx)}
                   >
                     <span>{label}</span>
-                    {mode === 'practice' && isSelected && origIdx === q.correctIndex && (
+                    {effectiveMode === 'practice' && isSelected && origIdx === q.correctIndex && (
                       <CheckCircle2 size={18} aria-hidden="true" />
                     )}
-                    {mode === 'practice' && isSelected && origIdx !== q.correctIndex && (
+                    {effectiveMode === 'practice' && isSelected && origIdx !== q.correctIndex && (
                       <CircleAlert size={18} aria-hidden="true" />
                     )}
                   </button>
@@ -729,7 +891,15 @@ export function QuizView({
                   onClick={() => setShowReview(true)}
                 >
                   <CheckCircle2 size={16} aria-hidden="true" />
-                  <span>{isAr ? 'مراجعة الإجابات وتسليم الاختبار' : 'Review & Submit'}</span>
+                  <span>
+                    {isFocused
+                      ? isAr
+                        ? 'عرض ملخّص فهمي'
+                        : 'View Check Summary'
+                      : isAr
+                        ? 'مراجعة الإجابات وتسليم الاختبار'
+                        : 'Review & Submit'}
+                  </span>
                 </button>
               )}
             </div>

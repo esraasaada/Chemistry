@@ -972,3 +972,307 @@ export function saveLessonPage(lessonIndex: number, pageIndex: number): Record<n
   }
   return next;
 }
+
+export type PathwayStepKind = 'lab' | 'game' | 'mini-activity' | 'quiz';
+
+export interface LessonPathwayStep {
+  kind: PathwayStepKind;
+  labIndex?: number;
+  gameIndex?: number;
+  gameVariant?: 'default' | 'theories';
+  miniActivityId?: 'ionization-compare' | 'uae-env-monitor';
+  quizLessonIndex?: number;
+  titleAr: string;
+  titleEn: string;
+  buttonLabelAr: string;
+  buttonLabelEn: string;
+  iconKind: 'lab' | 'game' | 'quiz';
+}
+
+export interface LessonPathwaySpec {
+  lessonIndex: number;
+  nextButtonLabelAr: string;
+  nextButtonLabelEn: string;
+  nextSummaryAr: string;
+  nextSummaryEn: string;
+  nextIcon: 'lab' | 'game';
+  steps: LessonPathwayStep[];
+}
+
+export const LESSON_PATHWAYS: LessonPathwaySpec[] = [
+  {
+    lessonIndex: 0,
+    nextButtonLabelAr: 'صنّف المحاليل',
+    nextButtonLabelEn: 'Sort Solutions',
+    nextSummaryAr: 'تدرّب في لعبة «تصنيف المحاليل»، ثم انتقل إلى أسئلة «اختبر فهمك».',
+    nextSummaryEn: 'Play the Solution Sorting game, then take the classification check quiz.',
+    nextIcon: 'game',
+    steps: [
+      {
+        kind: 'game',
+        gameIndex: 1,
+        titleAr: 'لعبة تصنيف المحاليل',
+        titleEn: 'Solution Sorting Game',
+        buttonLabelAr: 'صنّف المحاليل',
+        buttonLabelEn: 'Sort Solutions',
+        iconKind: 'game',
+      },
+      {
+        kind: 'quiz',
+        quizLessonIndex: 0,
+        titleAr: 'اختبر فهمك: تصنيف الحموض والقواعد',
+        titleEn: 'Check Your Understanding: Acids & Bases',
+        buttonLabelAr: 'اختبر فهمك: تصنيف الحموض والقواعد',
+        buttonLabelEn: 'Quiz: Classify Acids & Bases',
+        iconKind: 'quiz',
+      },
+    ],
+  },
+  {
+    lessonIndex: 1,
+    nextButtonLabelAr: 'طابق النظرية بالمثال',
+    nextButtonLabelEn: 'Match Theory & Example',
+    nextSummaryAr: 'ابدأ جولة «مطابقة المفاهيم» المخصّصة لأرهينيوس وبرونستد–لوري ولويس، ثم اختبر فهمك.',
+    nextSummaryEn: 'Play the Acid-Base Theories round in Concept Matching, then test your understanding.',
+    nextIcon: 'game',
+    steps: [
+      {
+        kind: 'game',
+        gameIndex: 2,
+        gameVariant: 'theories',
+        titleAr: 'مطابقة المفاهيم: نظريات الحموض والقواعد',
+        titleEn: 'Concept Matching: Acid-Base Theories',
+        buttonLabelAr: 'طابق النظرية بالمثال',
+        buttonLabelEn: 'Match Theory & Example',
+        iconKind: 'game',
+      },
+      {
+        kind: 'quiz',
+        quizLessonIndex: 1,
+        titleAr: 'اختبر فهمك: نظريات الحموض والقواعد',
+        titleEn: 'Check Your Understanding: Theories',
+        buttonLabelAr: 'اختبر فهمك: أسئلة النظريات',
+        buttonLabelEn: 'Quiz: Acid-Base Theories',
+        iconKind: 'quiz',
+      },
+    ],
+  },
+  {
+    lessonIndex: 2,
+    nextButtonLabelAr: 'جرّب قياس الحموضة',
+    nextButtonLabelEn: 'Try Measuring pH',
+    nextSummaryAr: 'ابدأ تجربة «قياس الحموضة» في المختبر، ثم «تحدي الرقم الهيدروجيني»، ثم أسئلة قراءة pH.',
+    nextSummaryEn: 'Run the Measuring pH lab, then pH Challenge game, then pH interpretation questions.',
+    nextIcon: 'lab',
+    steps: [
+      {
+        kind: 'lab',
+        labIndex: 0,
+        titleAr: 'تجربة قياس الحموضة في المختبر',
+        titleEn: 'Measuring pH Lab Experiment',
+        buttonLabelAr: 'جرّب قياس الحموضة',
+        buttonLabelEn: 'Try Measuring pH',
+        iconKind: 'lab',
+      },
+      {
+        kind: 'game',
+        gameIndex: 0,
+        titleAr: 'تحدي الرقم الهيدروجيني',
+        titleEn: 'pH Scale Challenge',
+        buttonLabelAr: 'انتقل إلى تحدي الرقم الهيدروجيني',
+        buttonLabelEn: 'Go to pH Challenge',
+        iconKind: 'game',
+      },
+      {
+        kind: 'quiz',
+        quizLessonIndex: 2,
+        titleAr: 'اختبر فهمك: قراءة قيمة pH وتفسيرها',
+        titleEn: 'Check Your Understanding: Interpreting pH',
+        buttonLabelAr: 'اختبر فهمك: قراءة قيمة pH وتفسيرها',
+        buttonLabelEn: 'Quiz: Reading & Interpreting pH',
+        iconKind: 'quiz',
+      },
+    ],
+  },
+  {
+    lessonIndex: 3,
+    nextButtonLabelAr: 'قارن مدى التأيّن',
+    nextButtonLabelEn: 'Compare Ionization',
+    nextSummaryAr: 'استكشف نشاط مقارنة الجسيمات بين حمض قوي وحمض ضعيف بالتركيز نفسه، ثم أجب عن أسئلة القوة والتركيز.',
+    nextSummaryEn: 'Compare ionization of strong vs. weak acids at equal concentration, then answer quiz questions.',
+    nextIcon: 'lab',
+    steps: [
+      {
+        kind: 'mini-activity',
+        miniActivityId: 'ionization-compare',
+        titleAr: 'نشاط مقارنة مدى التأيّن والتركيز',
+        titleEn: 'Strong vs. Weak Ionization Comparison',
+        buttonLabelAr: 'قارن مدى التأيّن',
+        buttonLabelEn: 'Compare Ionization',
+        iconKind: 'lab',
+      },
+      {
+        kind: 'quiz',
+        quizLessonIndex: 3,
+        titleAr: 'اختبر فهمك: القوة والتركيز',
+        titleEn: 'Check Your Understanding: Strength vs. Concentration',
+        buttonLabelAr: 'اختبر فهمك: القوة والتركيز',
+        buttonLabelEn: 'Quiz: Strength vs. Concentration',
+        iconKind: 'quiz',
+      },
+    ],
+  },
+  {
+    lessonIndex: 4,
+    nextButtonLabelAr: 'اكتشف المحلول بالكاشف',
+    nextButtonLabelEn: 'Test with Indicators',
+    nextSummaryAr: 'افتح «تحدي المختبر» لاختبار الكواشف، ثم أجب عن أسئلة تفسير ألوان الكواشف.',
+    nextSummaryEn: 'Open the Lab Challenge indicator activity, then take the indicator quiz.',
+    nextIcon: 'game',
+    steps: [
+      {
+        kind: 'game',
+        gameIndex: 5,
+        titleAr: 'تحدي المختبر: الكواشف الكيميائية',
+        titleEn: 'Lab Challenge: Chemical Indicators',
+        buttonLabelAr: 'اكتشف المحلول بالكاشف',
+        buttonLabelEn: 'Test with Indicators',
+        iconKind: 'game',
+      },
+      {
+        kind: 'quiz',
+        quizLessonIndex: 4,
+        titleAr: 'اختبر فهمك: تفسير لون الكاشف',
+        titleEn: 'Check Your Understanding: Indicator Colors',
+        buttonLabelAr: 'اختبر فهمك: تفسير لون الكاشف',
+        buttonLabelEn: 'Quiz: Interpreting Indicator Colors',
+        iconKind: 'quiz',
+      },
+    ],
+  },
+  {
+    lessonIndex: 5,
+    nextButtonLabelAr: 'جرّب خلط الحمض والقاعدة',
+    nextButtonLabelEn: 'Mix Acid & Base',
+    nextSummaryAr: 'ابدأ تجربة «التعادل» في المختبر، ثم لعبة «معادلات التعادل»، ثم أسئلة نواتج التفاعل والفائض.',
+    nextSummaryEn: 'Run the Neutralization lab, then Equation Builder game, then reaction-products quiz.',
+    nextIcon: 'lab',
+    steps: [
+      {
+        kind: 'lab',
+        labIndex: 2,
+        titleAr: 'تجربة التعادل في المختبر',
+        titleEn: 'Neutralization Lab Experiment',
+        buttonLabelAr: 'جرّب خلط الحمض والقاعدة',
+        buttonLabelEn: 'Mix Acid & Base',
+        iconKind: 'lab',
+      },
+      {
+        kind: 'game',
+        gameIndex: 3,
+        titleAr: 'لعبة معادلات التعادل',
+        titleEn: 'Neutralization Equations Game',
+        buttonLabelAr: 'العب معادلات التعادل',
+        buttonLabelEn: 'Play Neutralization Equations',
+        iconKind: 'game',
+      },
+      {
+        kind: 'quiz',
+        quizLessonIndex: 5,
+        titleAr: 'اختبر فهمك: نواتج التعادل والمادة المتبقية',
+        titleEn: 'Check Your Understanding: Neutralization Products',
+        buttonLabelAr: 'اختبر فهمك: نواتج التعادل والفائض',
+        buttonLabelEn: 'Quiz: Products & Excess Moles',
+        iconKind: 'quiz',
+      },
+    ],
+  },
+  {
+    lessonIndex: 6,
+    nextButtonLabelAr: 'ابدأ تجربة المعايرة',
+    nextButtonLabelEn: 'Start Titration Lab',
+    nextSummaryAr: 'افتح تجربة «المعايرة» في المختبر مباشرة، ثم أجب عن أسئلة منحنى المعايرة ونقطة التكافؤ.',
+    nextSummaryEn: 'Run the Titration lab experiment directly, then take the titration curve quiz.',
+    nextIcon: 'lab',
+    steps: [
+      {
+        kind: 'lab',
+        labIndex: 3,
+        titleAr: 'تجربة المعايرة الافتراضية',
+        titleEn: 'Virtual Titration Lab',
+        buttonLabelAr: 'ابدأ تجربة المعايرة',
+        buttonLabelEn: 'Start Titration Lab',
+        iconKind: 'lab',
+      },
+      {
+        kind: 'quiz',
+        quizLessonIndex: 6,
+        titleAr: 'اختبر فهمك: منحنى المعايرة ونقطة التكافؤ',
+        titleEn: 'Check Your Understanding: Titration Curve',
+        buttonLabelAr: 'اختبر فهمك: منحنى المعايرة والتكافؤ',
+        buttonLabelEn: 'Quiz: Titration Curve & Equivalence',
+        iconKind: 'quiz',
+      },
+    ],
+  },
+  {
+    lessonIndex: 7,
+    nextButtonLabelAr: 'اكتشف أثر الحموضة في حياتنا',
+    nextButtonLabelEn: 'Explore Everyday pH',
+    nextSummaryAr: 'افحص وفسّر نتائج قياس الرقم الهيدروجيني لعينات مياه وتربة في سياق إماراتي، ثم أجب عن سؤال تطبيقي.',
+    nextSummaryEn: 'Interpret pH readings for UAE water and soil samples, then answer the applied quiz.',
+    nextIcon: 'lab',
+    steps: [
+      {
+        kind: 'mini-activity',
+        miniActivityId: 'uae-env-monitor',
+        titleAr: 'نشاط قياس جودة المياه والتربة في الإمارات',
+        titleEn: 'UAE Water & Soil pH Monitoring',
+        buttonLabelAr: 'اكتشف أثر الحموضة في حياتنا',
+        buttonLabelEn: 'Explore Everyday pH',
+        iconKind: 'lab',
+      },
+      {
+        kind: 'quiz',
+        quizLessonIndex: 7,
+        titleAr: 'اختبر فهمك: التطبيقات الحياتية والبيئية',
+        titleEn: 'Check Your Understanding: Everyday Applications',
+        buttonLabelAr: 'اختبر فهمك: أسئلة تطبيقية',
+        buttonLabelEn: 'Quiz: Everyday Applications',
+        iconKind: 'quiz',
+      },
+    ],
+  },
+];
+
+const PATHWAY_STORAGE_KEY = 'chemistry_lesson_pathways_v1';
+
+export function loadCompletedPathwaySteps(): Record<string, boolean> {
+  if (typeof localStorage === 'undefined') return {};
+  try {
+    const raw = localStorage.getItem(PATHWAY_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const clean: Record<string, boolean> = {};
+    for (const [k, v] of Object.entries(parsed)) {
+      if (v === true) clean[k] = true;
+    }
+    return clean;
+  } catch {
+    return {};
+  }
+}
+
+export function markPathwayStepDone(lessonIndex: number, stepIndex: number): Record<string, boolean> {
+  const current = loadCompletedPathwaySteps();
+  const next = { ...current, [`${lessonIndex}:${stepIndex}`]: true };
+  if (typeof localStorage !== 'undefined') {
+    try {
+      localStorage.setItem(PATHWAY_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage limits
+    }
+  }
+  return next;
+}
+

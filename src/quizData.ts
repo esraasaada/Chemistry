@@ -272,3 +272,221 @@ export function calculateQuizPercentage(answers: Record<number, number>, questio
 export function getQuestionPrompt(q: QuizQuestionSpec, lang: Lang): string {
   return lang === 'ar' ? q.promptAr : q.promptEn;
 }
+
+export const LESSON_FOCUS_QUIZZES: Record<number, QuizQuestionSpec[]> = {
+  // Lesson 0: Intro Acids & Bases (classification)
+  0: [
+    QUIZ_QUESTIONS[0],
+    QUIZ_QUESTIONS[4],
+    QUIZ_QUESTIONS[7],
+  ],
+  // Lesson 1: Acid-Base Theories
+  1: [
+    QUIZ_QUESTIONS[3],
+    {
+      index: 1,
+      id: 'focus-l2-ammonia',
+      topicAr: 'نظريات الحموض والقواعد',
+      topicEn: 'Acid-Base Theories',
+      promptAr: 'لماذا تُصنَّف الأمونيا (NH₃) قاعدةً عند تفاعلها مع الماء وفق نظرية برونستد–لوري؟',
+      promptEn: 'Why is ammonia (NH₃) classified as a Brønsted–Lowry base in water?',
+      optionsAr: [
+        'لأنها تستقبل بروتونًا (H⁺) من الماء لتكوّن NH₄⁺',
+        'لأنها تحتوي على مجموعة OH⁻ في صيغتها الأصلية',
+        'لأنها تمنح إلكترونًا منفردًا وتكوّن غاز الهيدروجين',
+      ],
+      optionsEn: [
+        'It accepts a proton (H⁺) from water to form NH₄⁺',
+        'It contains OH⁻ inside its formula',
+        'It releases hydrogen gas directly',
+      ],
+      correctIndex: 0,
+      imageFile: 'images/quizzes/q4-bronsted-lowry.webp',
+      hasGeneratedWebp: false,
+      svgDiagram: 'bronsted',
+      overlayBadges: [
+        { ar: 'NH₃ + H₂O ⇌ NH₄⁺ + OH⁻', en: 'NH₃ + H₂O ⇌ NH₄⁺ + OH⁻' },
+        { ar: 'نموذج برونستد–لوري', en: 'Brønsted–Lowry Model' },
+      ],
+      altAr: 'نموذج جزيئي يوضح انتقال البروتون H⁺ في تفاعل حمض وقاعدة برونستد ولوري.',
+      altEn: 'Molecular model showing H⁺ proton transfer in a Brønsted–Lowry acid-base reaction.',
+      hintAr: 'تتبّع تغيّر صيغة NH₃ إلى NH₄⁺؛ هل اكتسبت بروتونًا H⁺ أم فقدته؟',
+      hintEn: 'Track how NH₃ changes to NH₄⁺: did it gain or lose H⁺?',
+      explainAr: 'تكتسب NH₃ بروتونًا من الماء فتعمل كمستقبل للبروتون (قاعدة برونستد–لوري).',
+      explainEn: 'NH₃ gains a proton from water, acting as a Brønsted–Lowry proton acceptor.',
+      hintAudioClip: 'hint-ph',
+    },
+  ],
+  // Lesson 2: pH Scale
+  2: [
+    QUIZ_QUESTIONS[0],
+    QUIZ_QUESTIONS[4],
+    QUIZ_QUESTIONS[7],
+  ],
+  // Lesson 3: Strong vs. Weak Acids & Bases (strength vs concentration)
+  3: [
+    QUIZ_QUESTIONS[5],
+    {
+      index: 1,
+      id: 'focus-l4-dilute-strong',
+      topicAr: 'القوة والتركيز',
+      topicEn: 'Strength vs. Concentration',
+      promptAr: 'أي محلول يمتلك درجة تأيّن أعلى (تتأين جزيئاته بالكامل تقريبًا إلى أيونات)؟',
+      promptEn: 'Which solution shows higher ionization (almost complete dissociation into ions)?',
+      optionsAr: [
+        'حمض الهيدروكلوريك HCl بتركيز 0.01 مول/لتر (حمض قوي مخفف)',
+        'حمض الأسيتيك CH₃COOH بتركيز 1.0 مول/لتر (حمض ضعيف مركز)',
+        'كلاهما لا يتأين مطلقًا في الماء',
+      ],
+      optionsEn: [
+        '0.01 M hydrochloric acid HCl (dilute strong acid)',
+        '1.0 M acetic acid CH₃COOH (concentrated weak acid)',
+        'Neither ionizes in water',
+      ],
+      correctIndex: 0,
+      imageFile: 'images/quizzes/q6-strong-acid-ionization.webp',
+      hasGeneratedWebp: false,
+      svgDiagram: 'strong-acid',
+      overlayBadges: [
+        { ar: 'القوة ≠ التركيز', en: 'Strength ≠ Concentration' },
+        { ar: 'HCl → H₃O⁺ + Cl⁻', en: 'HCl → H₃O⁺ + Cl⁻' },
+      ],
+      altAr: 'رسم جزيئي يوضح تفكك حمض الهيدروكلوريك القوي إلى أيونات في الماء.',
+      altEn: 'Molecular model showing strong HCl dissociated into ions in water.',
+      hintAr: 'تذكّر: التخفيف لا يحوّل الحمض القوي إلى ضعيف، وزيادة التركيز لا تجعل الحمض الضعيف قويًا.',
+      hintEn: 'Remember: dilution never changes strength, and high concentration does not make a weak acid strong.',
+      explainAr: 'HCl حمض قوي يتأين بدرجة كبيرة حتى لو كان مخففًا، بينما CH₃COOH حمض ضعيف يتأين جزئيًا مهما ارتفع تركيزه.',
+      explainEn: 'HCl ionizes extensively even when dilute, while acetic acid stays partially ionized even when concentrated.',
+      hintAudioClip: 'hint-ph',
+    },
+  ],
+  // Lesson 4: Chemical Indicators
+  4: [
+    QUIZ_QUESTIONS[2],
+    {
+      index: 1,
+      id: 'focus-l5-litmus-acid',
+      topicAr: 'الكواشف الكيميائية',
+      topicEn: 'Chemical Indicators',
+      promptAr: 'غُمِست ورقة تباع الشمس الزرقاء في كأس عصير الليمون؛ ما اللون الذي ستتحول إليه؟',
+      promptEn: 'Blue litmus paper is dipped into lemon juice; what color will it turn?',
+      optionsAr: ['أحمر', 'أزرق غامق', 'عديم اللون'],
+      optionsEn: ['Red', 'Dark blue', 'Colorless'],
+      correctIndex: 0,
+      imageFile: 'images/quizzes/q1-ph-meter.webp',
+      hasGeneratedWebp: true,
+      overlayBadges: [
+        { ar: 'العينة: وسط حمضي', en: 'Sample: Acidic medium' },
+        { ar: 'الكاشف: تباع الشمس', en: 'Indicator: Litmus' },
+      ],
+      altAr: 'كأس يحتوي على محلول حمضي لاختبار تغيّر لون كاشف تباع الشمس.',
+      altEn: 'Beaker holding an acidic solution for testing litmus indicator color change.',
+      hintAr: 'ورق تباع الشمس يحمرّ في الوسط الحمضي ويزرقّ في القاعدي.',
+      hintEn: 'Litmus turns red in acidic solutions and blue in basic solutions.',
+      explainAr: 'في الأوساط الحمضية (مثل عصير الليمون) يتحوّل لون تباع الشمس إلى الأحمر.',
+      explainEn: 'In acidic media such as lemon juice, litmus paper turns red.',
+      hintAudioClip: 'hint-ph',
+    },
+  ],
+  // Lesson 5: Neutralization Reactions
+  5: [
+    QUIZ_QUESTIONS[1],
+    {
+      index: 1,
+      id: 'focus-l6-excess-acid',
+      topicAr: 'تفاعلات التعادل والفائض',
+      topicEn: 'Neutralization & Excess Moles',
+      promptAr: 'عند خلط 30 مل من HCl (0.1 M) مع 20 مل من NaOH (0.1 M) عند 25°م، كيف يصبح الوسط الناتج؟',
+      promptEn: 'When 30 mL of 0.1 M HCl is mixed with 20 mL of 0.1 M NaOH at 25°C, what is the resulting solution?',
+      optionsAr: [
+        'حمضي (pH < 7) لبقاء فائض من مولات الحمض',
+        'متعادل تمامًا (pH = 7)',
+        'قاعدي (pH > 7) لبقاء فائض من القاعدة',
+      ],
+      optionsEn: [
+        'Acidic (pH < 7) due to excess acid moles',
+        'Strictly neutral (pH = 7)',
+        'Basic (pH > 7) due to excess base',
+      ],
+      correctIndex: 0,
+      imageFile: 'images/quizzes/q2-neutralization.webp',
+      hasGeneratedWebp: true,
+      overlayBadges: [
+        { ar: '30 مل HCl + 20 مل NaOH', en: '30 mL HCl + 20 mL NaOH' },
+        { ar: 'التركيز متساوٍ (0.1 M)', en: 'Equal concentration (0.1 M)' },
+      ],
+      altAr: 'دورقان يسكبان حمضًا وقاعدة في كأس التعادل.',
+      altEn: 'Two flasks pouring acid and base into the neutralization beaker.',
+      hintAr: 'احسب مولات الحمض مقابل مولات القاعدة: أيهما أكبر؟',
+      hintEn: 'Compare acid moles vs. base moles: which reactant is in excess?',
+      explainAr: 'مولات HCl (0.003 مول) أكبر من مولات NaOH (0.002 مول)، فيتبقى 0.001 مول حمض فائض ويكون المحلول حمضيًا.',
+      explainEn: 'HCl moles (0.003 mol) exceed NaOH moles (0.002 mol), leaving excess acid so pH < 7.',
+      hintAudioClip: 'hint-ph',
+    },
+  ],
+  // Lesson 6: Acid-Base Titration
+  6: [
+    QUIZ_QUESTIONS[6],
+    {
+      index: 1,
+      id: 'focus-l7-equivalence-calc',
+      topicAr: 'منحنى المعايرة ونقطة التكافؤ',
+      topicEn: 'Titration Curve & Equivalence',
+      promptAr: 'في معايرة 25 مل من HCl تركيزه 0.10 M بقاعدة NaOH تركيزها 0.10 M، ما حجم NaOH اللازم للوصول إلى نقطة التكافؤ؟',
+      promptEn: 'In titrating 25 mL of 0.10 M HCl with 0.10 M NaOH, what NaOH volume reaches equivalence?',
+      optionsAr: ['25 مل عند pH = 7.0', '12.5 مل عند pH = 3.0', '50 مل عند pH = 12.0'],
+      optionsEn: ['25 mL at pH = 7.0', '12.5 mL at pH = 3.0', '50 mL at pH = 12.0'],
+      correctIndex: 0,
+      imageFile: 'images/quizzes/q7-titration-burette.webp',
+      hasGeneratedWebp: true,
+      overlayBadges: [
+        { ar: 'Vₐ = 25 مل · Cₐ = 0.10 M', en: 'Vₐ = 25 mL · Cₐ = 0.10 M' },
+        { ar: 'Cᵦ = 0.10 M · نسبة 1:1', en: 'Cᵦ = 0.10 M · 1:1 ratio' },
+      ],
+      altAr: 'سحاحة معايرة فوق دورق مخروطي.',
+      altEn: 'Titration burette mounted above a conical flask.',
+      hintAr: 'طبّق العلاقة CₐVₐ = CᵦVᵦ مع تساوي التركيزين عند 25°م.',
+      hintEn: 'Apply CₐVₐ = CᵦVᵦ with equal concentrations at 25°C.',
+      explainAr: 'عند تساوي التركيزين ونسبة التفاعل 1:1 يتساوى الحجمان (25 مل)، وتقع نقطة التكافؤ للحمض القوي والقاعدة القوية عند pH = 7.0.',
+      explainEn: 'With equal concentrations in a 1:1 reaction, equivalence occurs at 25 mL and pH = 7.0.',
+      hintAudioClip: 'hint-titrate',
+    },
+  ],
+  // Lesson 7: Everyday Applications (UAE environment)
+  7: [
+    {
+      index: 0,
+      id: 'focus-l8-uae-water',
+      topicAr: 'تطبيقات الرقم الهيدروجيني في الإمارات',
+      topicEn: 'UAE Environmental pH Applications',
+      promptAr: 'سجّل فني مختبر في محطة تحلية مياه قراءة pH = 7.4 لمياه الشرب، وقراءة pH = 4.4 لعينة مطر في منطقة صناعية. ما التفسير الصحيح؟',
+      promptEn: 'A lab technician measures pH = 7.4 for desalinated drinking water and pH = 4.4 for rainfall near an industrial site. What is the correct interpretation?',
+      optionsAr: [
+        'مياه الشرب ضمن المدى الآمن (6.5–8.5)، بينما عينة المطر تمثّل مطرًا حمضيًا',
+        'مياه الشرب شديدة الحموضة، والمطر متعادل تمامًا',
+        'كلا العينتين قاعديتان وتناسبان الزراعة مباشرة',
+      ],
+      optionsEn: [
+        'Drinking water is within the safe 6.5–8.5 range, whereas the rain sample is acid rain',
+        'Drinking water is strongly acidic and rain is neutral',
+        'Both samples are strongly basic',
+      ],
+      correctIndex: 0,
+      imageFile: 'images/quizzes/q5-pure-water.webp',
+      hasGeneratedWebp: true,
+      overlayBadges: [
+        { ar: 'مياه الشرب: pH = 7.4', en: 'Drinking water: pH = 7.4' },
+        { ar: 'عينة المطر: pH = 4.4', en: 'Rain sample: pH = 4.4' },
+      ],
+      altAr: 'كأس عينة مياه نقية بجانب مقياس حرارة للرصد البيئي.',
+      altEn: 'Beaker of water sample next to thermometer for environmental pH monitoring.',
+      hintAr: 'قارن القيمتين بمجال مياه الشرب الآمن (6.5–8.5) وبحد المطر الحمضي (أقل من 5.0).',
+      hintEn: 'Compare against the safe drinking range (6.5–8.5) and acid rain threshold (< 5.0).',
+      explainAr: 'قراءة 7.4 تقع ضمن المجال المعياري لمياه الشرب، بينما انخفاض pH المطر إلى 4.4 (دون 5.0) يشير إلى مطر حمضي يؤثر في التربة والمنشآت.',
+      explainEn: 'pH 7.4 meets safe drinking standards, while rainwater at pH 4.4 (< 5.0) indicates acid rain.',
+      hintAudioClip: 'hint-ph',
+    },
+    QUIZ_QUESTIONS[7],
+  ],
+};
+

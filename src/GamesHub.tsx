@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowRight,
   CheckCircle2,
   Droplets,
   KeyRound,
@@ -20,11 +21,13 @@ import {
   GAMES_META,
   INDICATOR_ROUNDS,
   MATCH_PAIRS,
+  MATCH_PAIRS_THEORIES,
   PH_ROUNDS,
   SORT_CARDS,
   getGameImageUrl,
   type GameMeta,
   type IndicatorKind,
+  type MatchPair,
   type SolutionClass,
 } from './gamesData';
 import './games.css';
@@ -127,11 +130,19 @@ export function GamesCatalog({
   );
 }
 
+export interface GamePathwayProps {
+  lessonTitle: string;
+  nextStepLabel: string;
+  onNextStep: () => void;
+  onReturnToLesson: () => void;
+}
+
 function GameEndSummary({
   title,
   sessionPoints,
   totalPoints,
   summaryText,
+  pathwayNext,
   onReplay,
   onBack,
 }: {
@@ -139,6 +150,7 @@ function GameEndSummary({
   sessionPoints: number;
   totalPoints: number;
   summaryText: string;
+  pathwayNext?: GamePathwayProps;
   onReplay: () => void;
   onBack: () => void;
 }) {
@@ -151,7 +163,17 @@ function GameEndSummary({
         نقاط هذه الجولة: +{sessionPoints} نقطة · إجمالي نقاطك في المنصة: {totalPoints} نقطة
       </p>
       <div className="game-summary-actions">
-        <button type="button" className="primary" onClick={onReplay}>
+        {pathwayNext && (
+          <button type="button" className="primary" onClick={pathwayNext.onNextStep}>
+            <CheckCircle2 size={16} aria-hidden="true" /> {pathwayNext.nextStepLabel}
+          </button>
+        )}
+        {pathwayNext && (
+          <button type="button" onClick={pathwayNext.onReturnToLesson}>
+            <ArrowRight size={16} aria-hidden="true" /> العودة إلى الدرس
+          </button>
+        )}
+        <button type="button" className={pathwayNext ? '' : 'primary'} onClick={onReplay}>
           <RotateCcw size={16} aria-hidden="true" /> أعد اللعب
         </button>
         <button type="button" onClick={onBack}>
@@ -466,12 +488,14 @@ function SolutionSortingGame({
 
 /* 3. Concept Matching Game */
 function ConceptMatchingGame({
+  pairs = MATCH_PAIRS,
   motionEnabled,
   onScore,
   onProgress,
   onComplete,
   audio,
 }: {
+  pairs?: MatchPair[];
   motionEnabled: boolean;
   onScore: (pts: number) => void;
   onProgress: (done: number) => void;
@@ -480,8 +504,8 @@ function ConceptMatchingGame({
 }) {
   const shuffledDefs = useMemo(() => {
     const order = [2, 0, 4, 1, 3];
-    return order.map(i => MATCH_PAIRS[i]);
-  }, []);
+    return order.filter(i => i < pairs.length).map(i => pairs[i]);
+  }, [pairs]);
 
   const [selectedTermId, setSelectedTermId] = useState<string | null>(null);
   const [selectedDefId, setSelectedDefId] = useState<string | null>(null);
@@ -503,10 +527,10 @@ function ConceptMatchingGame({
       setSolvedIds(nextSolved);
       onScore(10);
       onProgress(nextSolved.length);
-      const pair = MATCH_PAIRS.find(p => p.id === termId)!;
+      const pair = pairs.find(p => p.id === termId)!;
       setFeedback({ ok: true, text: `تطابق صحيح: ${pair.term} ↔ ${pair.definition} (+10 نقاط)` });
 
-      if (nextSolved.length >= MATCH_PAIRS.length) {
+      if (nextSolved.length >= pairs.length) {
         audio.playFeedback('encourage-complete');
       } else {
         audio.playFeedback('encourage-correct');
@@ -518,13 +542,13 @@ function ConceptMatchingGame({
         setSelectedDefId(null);
         setDockState('idle');
         audio.resetDedup();
-        if (nextSolved.length >= MATCH_PAIRS.length) {
+        if (nextSolved.length >= pairs.length) {
           onComplete('طابقت جميع المفاهيم الكيميائية وتفسيراتها العلمية بدقة.');
         }
       }, delay);
     } else {
       setDockState('mismatch');
-      const termPair = MATCH_PAIRS.find(p => p.id === termId);
+      const termPair = pairs.find(p => p.id === termId);
       setFeedback({ ok: false, text: `غير متطابق. تلميح: ${termPair?.hint || 'راجع تعريف المفهوم المختار.'}` });
       audio.playFeedback('hint-ph', `match-hint-${termId}-${defId}`);
       const delay = motionEnabled ? 380 : 60;
@@ -554,8 +578,8 @@ function ConceptMatchingGame({
     }
   }
 
-  const activeTerm = MATCH_PAIRS.find(p => p.id === selectedTermId);
-  const activeDef = MATCH_PAIRS.find(p => p.id === selectedDefId);
+  const activeTerm = pairs.find(p => p.id === selectedTermId);
+  const activeDef = pairs.find(p => p.id === selectedDefId);
 
   return (
     <div className="game-stage-panel">
@@ -578,7 +602,7 @@ function ConceptMatchingGame({
       <div className="match-columns">
         <div className="match-col">
           <h3>المفاهيم والصيغ</h3>
-          {MATCH_PAIRS.map(item => {
+          {pairs.map(item => {
             const solved = solvedIds.includes(item.id);
             const selected = selectedTermId === item.id;
             return (
@@ -1058,18 +1082,26 @@ function LabIndicatorsGame({
 
 export function ActiveGameView({
   gameIndex,
+  variant = 'default',
   totalPoints,
   motionEnabled,
+  pathwayNext,
   onAddPoints,
+  onCompleteGame,
   onBack,
 }: {
   gameIndex: number;
+  variant?: 'default' | 'theories';
   totalPoints: number;
   motionEnabled: boolean;
+  pathwayNext?: GamePathwayProps;
   onAddPoints: (delta: number) => void;
+  onCompleteGame?: () => void;
   onBack: () => void;
 }) {
   const meta = GAMES_META[gameIndex] || GAMES_META[0];
+  const activeTitle =
+    gameIndex === 2 && variant === 'theories' ? 'مطابقة المفاهيم: نظريات الحموض والقواعد' : meta.title;
   const [sessionId, setSessionId] = useState(0);
   const [doneSteps, setDoneSteps] = useState(0);
   const [sessionPoints, setSessionPoints] = useState(0);
@@ -1082,7 +1114,7 @@ export function ActiveGameView({
     return () => {
       stopAllSpeech();
     };
-  }, [gameIndex, sessionId]);
+  }, [gameIndex, variant, sessionId]);
 
   const audioController: GameAudioController = useMemo(
     () => ({
@@ -1110,6 +1142,11 @@ export function ActiveGameView({
     onAddPoints(pts);
   }
 
+  function handleGameFinish(summary: string) {
+    setFinishedSummary(summary);
+    onCompleteGame?.();
+  }
+
   function handleReplay() {
     stopAllSpeech();
     playedKeysRef.current.clear();
@@ -1122,7 +1159,7 @@ export function ActiveGameView({
   const pct = Math.min(100, Math.round((doneSteps / meta.stepsCount) * 100));
 
   return (
-    <section className="active-game-shell" aria-label={meta.title}>
+    <section className="active-game-shell" aria-label={activeTitle}>
       <div className="game-topbar">
         <div className="game-topbar-title">
           <img
@@ -1132,8 +1169,9 @@ export function ActiveGameView({
             referrerPolicy="no-referrer"
           />
           <div>
-            <h1>{meta.title}</h1>
+            <h1>{activeTitle}</h1>
             <div className="game-topbar-sub">
+              {pathwayNext ? `${pathwayNext.lessonTitle} · ` : ''}
               نقاط هذه الجولة: {sessionPoints} · مجموع نقاطك: {totalPoints}
             </div>
           </div>
@@ -1155,6 +1193,17 @@ export function ActiveGameView({
           <button type="button" onClick={handleReplay}>
             <RotateCcw size={15} aria-hidden="true" /> أعد اللعب
           </button>
+          {pathwayNext && (
+            <button
+              type="button"
+              onClick={() => {
+                stopAllSpeech();
+                pathwayNext.onReturnToLesson();
+              }}
+            >
+              <ArrowRight size={15} aria-hidden="true" /> العودة إلى الدرس
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -1185,10 +1234,25 @@ export function ActiveGameView({
 
       {finishedSummary ? (
         <GameEndSummary
-          title={meta.title}
+          title={activeTitle}
           sessionPoints={sessionPoints}
           totalPoints={totalPoints}
           summaryText={finishedSummary}
+          pathwayNext={
+            pathwayNext
+              ? {
+                  ...pathwayNext,
+                  onNextStep: () => {
+                    stopAllSpeech();
+                    pathwayNext.onNextStep();
+                  },
+                  onReturnToLesson: () => {
+                    stopAllSpeech();
+                    pathwayNext.onReturnToLesson();
+                  },
+                }
+              : undefined
+          }
           onReplay={handleReplay}
           onBack={() => {
             stopAllSpeech();
@@ -1196,12 +1260,12 @@ export function ActiveGameView({
           }}
         />
       ) : (
-        <React.Fragment key={`${meta.id}-${sessionId}`}>
+        <React.Fragment key={`${meta.id}-${variant}-${sessionId}`}>
           {meta.index === 0 && (
             <PhChallengeGame
               onScore={handleScore}
               onProgress={setDoneSteps}
-              onComplete={setFinishedSummary}
+              onComplete={handleGameFinish}
               audio={audioController}
             />
           )}
@@ -1210,16 +1274,17 @@ export function ActiveGameView({
               motionEnabled={motionEnabled}
               onScore={handleScore}
               onProgress={setDoneSteps}
-              onComplete={setFinishedSummary}
+              onComplete={handleGameFinish}
               audio={audioController}
             />
           )}
           {meta.index === 2 && (
             <ConceptMatchingGame
+              pairs={variant === 'theories' ? MATCH_PAIRS_THEORIES : MATCH_PAIRS}
               motionEnabled={motionEnabled}
               onScore={handleScore}
               onProgress={setDoneSteps}
-              onComplete={setFinishedSummary}
+              onComplete={handleGameFinish}
               audio={audioController}
             />
           )}
@@ -1227,7 +1292,7 @@ export function ActiveGameView({
             <NeutralizationEquationsGame
               onScore={handleScore}
               onProgress={setDoneSteps}
-              onComplete={setFinishedSummary}
+              onComplete={handleGameFinish}
               audio={audioController}
             />
           )}
@@ -1235,7 +1300,7 @@ export function ActiveGameView({
             <EscapeRoomGame
               onScore={handleScore}
               onProgress={setDoneSteps}
-              onComplete={setFinishedSummary}
+              onComplete={handleGameFinish}
               audio={audioController}
             />
           )}
@@ -1244,7 +1309,7 @@ export function ActiveGameView({
               motionEnabled={motionEnabled}
               onScore={handleScore}
               onProgress={setDoneSteps}
-              onComplete={setFinishedSummary}
+              onComplete={handleGameFinish}
               audio={audioController}
             />
           )}
