@@ -1,7 +1,8 @@
 import Tutor, { TutorProgress, useTutorProfile } from "./Tutor";
 import type { TutorLink } from "./Tutor";
 import type { LabSnapshot } from "./tutorLab";
-import AdvancedLab, { LabProgress } from "./AdvancedLab";
+import AdvancedLab, { LabProgress, type LabMode } from "./AdvancedLab";
+import { LAB_COVERS, getLabCoverUrl } from "./labCovers";
 import { Certificate } from "./Certificate";
 import { TeacherDashboard } from "./TeacherDashboard";
 import { AnimatedBackdrop } from "./AnimatedBackdrop";
@@ -10,7 +11,14 @@ import { GamesCatalog, ActiveGameView } from "./GamesHub";
 import { QuizView, QuizResultsView } from "./QuizSection";
 import { LessonsCatalog, LessonBookReader } from "./LessonsBook";
 import { LessonMiniActivityView } from "./LessonMiniActivities";
-import { LESSON_BOOKS, LESSON_PATHWAYS, markPathwayStepDone } from "./lessonsData";
+import {
+  LESSON_BOOKS,
+  LESSON_PATHWAYS,
+  clearLastOpenedLessonIfMatches,
+  loadSavedLessonPages,
+  markPathwayStepDone,
+  saveLessonPage,
+} from "./lessonsData";
 import { calculateQuizPercentage } from "./quizData";
 import { buildCurrentStudentRecord, downloadStudentReportJson, touchLastActivity } from "./studentReport";
 import { getLessonAudioText, getLessonAudioUrl } from "./audioManifest";
@@ -57,6 +65,7 @@ function App() {
   const [done, S] = useState<number[]>(JSON.parse(localStorage.getItem("done") || "[]"));
   const [li, L] = useState(0);
   const [lab, B] = useState(0);
+  const [labView, setLabView] = useState<"covers" | "workspace">("covers");
   const [solution, U] = useState(0);
   const [acid, A] = useState(0.1);
   const [base, C] = useState(0.1);
@@ -170,6 +179,7 @@ function App() {
     if (step.kind === "lab") {
       B(step.labIndex ?? 0);
       T(0);
+      setLabView("workspace");
       P("المختبر");
     } else if (step.kind === "game") {
       G(step.gameIndex ?? 0);
@@ -195,6 +205,7 @@ function App() {
 
   function navigateSection(targetPage: string) {
     setActivePathway(null);
+    if (targetPage === "المختبر") setLabView("covers");
     P(targetPage);
   }
 
@@ -238,6 +249,7 @@ function App() {
             quizScore={score}
             gamePoints={points}
             appLang={appLang}
+            refreshKey={reportTick}
             isWelcomeAudioActive={isWelcomeAudioActive}
             welcomeAudioStatus={lessonAudio.status}
             welcomeVoiceTried={welcomeVoiceTried}
@@ -250,6 +262,8 @@ function App() {
               if (target.type === "pathway") {
                 launchPathwayStep(target.lessonIndex, target.stepIdx);
               } else if (target.type === "lesson") {
+                const pageToOpen = target.pageIndex ?? (loadSavedLessonPages()[target.lessonIndex] ?? 0);
+                saveLessonPage(target.lessonIndex, pageToOpen);
                 setActivePathway(null);
                 L(target.lessonIndex);
                 P("درس");
@@ -258,6 +272,8 @@ function App() {
               }
             }}
             onOpenLesson={idx => {
+              const saved = loadSavedLessonPages()[idx] ?? 0;
+              saveLessonPage(idx, saved);
               setActivePathway(null);
               L(idx);
               P("درس");
@@ -270,6 +286,8 @@ function App() {
           <LessonsCatalog
             done={done}
             onOpenLesson={idx => {
+              const saved = loadSavedLessonPages()[idx] ?? 0;
+              saveLessonPage(idx, saved);
               setActivePathway(null);
               L(idx);
               P("درس");
@@ -288,8 +306,10 @@ function App() {
             lessonVoiceTried={lessonVoiceTried}
             onSpeakLesson={speakLesson}
             onAskTutor={() => openTutor("lesson")}
+            onLessonActivity={() => setReportTick(t => t + 1)}
             onCompleteLesson={idx => {
               S([...new Set([...done, idx])]);
+              clearLastOpenedLessonIfMatches(idx);
               touchLastActivity(false);
               setReportTick(t => t + 1);
               setActivePathway(null);
@@ -301,6 +321,7 @@ function App() {
               if (target.targetPage === "المختبر") {
                 B(target.labIndex ?? 0);
                 T(0);
+                setLabView("workspace");
                 P("المختبر");
               } else {
                 G(target.gameIndex ?? 0);
@@ -340,32 +361,85 @@ function App() {
           )}
 
         {page === "المختبر" && (
-          <>
-            <h1>🧪 المختبر الكيميائي الافتراضي</h1>
-            <p>
-              ثلاث تجارب مطوّرة: القياس والتعادل والمعايرة. محاليل قوية مثالية عند 25°م. التجارب الأخرى عروض أولية موضّحة الحدود.
-            </p>
-            <button className="primary" onClick={() => openTutor("lab")}>
-              ساعدني في التجربة
-            </button>
+          <div className="lab-hub-shell">
+            {labView === "covers" && [0, 2, 3].includes(lab) ? (
+              <section className="lab-covers-hub" aria-label="تجارب المختبر الافتراضي">
+                <div className="lab-covers-hero">
+                  <div>
+                    <span className="section-eyebrow">تعلّم بالاكتشاف • محاكاة تفاعلية</span>
+                    <h1>المختبر الكيميائي الافتراضي</h1>
+                    <p>اختر تجربة من التجارب الثلاث المطوّرة للبدء بطاولة العمل الرقمية، الخطوات الموجّهة، والقراءات الفورية.</p>
+                  </div>
+                  <button type="button" className="primary" onClick={() => openTutor("lab")}>
+                    ساعدني في التجربة
+                  </button>
+                </div>
 
-            <div className="tabs">
-              {["قياس الحموضة", "الكواشف", "التعادل", "المعايرة", "التأين", "الأمطار الحمضية"].map((x, i) => (
-                <button
-                  key={x}
-                  className={lab === i ? "active" : ""}
-                  onClick={() => {
-                    B(i);
-                    T(0);
-                  }}
-                >
-                  {x}
-                  <span className="lab-tab-status">{[0, 2, 3].includes(i) ? "تجربة مكتملة" : "عرض أولي"}</span>
-                </button>
-              ))}
-            </div>
+                <LabProgress lang={appLang} />
 
-            {[0, 2, 3].includes(lab) ? (
+                <div className="lab-covers-grid">
+                  {LAB_COVERS.map(cover => {
+                    const isEn = appLang === "en";
+                    return (
+                      <article key={cover.mode} className="lab-cover-card">
+                        <div className="lab-cover-media">
+                          <img
+                            src={getLabCoverUrl(cover.mode)}
+                            alt={isEn ? cover.titleEn : cover.titleAr}
+                            loading="lazy"
+                            onError={e => {
+                              e.currentTarget.style.display = "none";
+                            }}
+                          />
+                        </div>
+                        <div className="lab-cover-body">
+                          <span className="lab-cover-tools">{isEn ? cover.toolsEn : cover.toolsAr}</span>
+                          <h2>{isEn ? cover.titleEn : cover.titleAr}</h2>
+                          <p>{isEn ? cover.subtitleEn : cover.subtitleAr}</p>
+                          <div className="lab-cover-footer">
+                            <span className="lab-cover-points">✦ {isEn ? cover.badgeEn : cover.badgeAr}</span>
+                            <button
+                              type="button"
+                              className="primary lab-cover-open-btn"
+                              onClick={() => {
+                                B(cover.labIndex);
+                                T(0);
+                                setLabView("workspace");
+                              }}
+                            >
+                              {isEn ? "Open Experiment" : "افتح التجربة"}
+                            </button>
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+
+                <details className="lab-legacy-drawer">
+                  <summary>عروض توضيحية إضافية (الكواشف، التأين، الأمطار الحمضية)</summary>
+                  <div className="tabs">
+                    {[
+                      { label: "الكواشف", idx: 1 },
+                      { label: "التأين", idx: 4 },
+                      { label: "الأمطار الحمضية", idx: 5 },
+                    ].map(item => (
+                      <button
+                        key={item.idx}
+                        type="button"
+                        onClick={() => {
+                          B(item.idx);
+                          T(0);
+                          setLabView("workspace");
+                        }}
+                      >
+                        {item.label}
+                      </button>
+                    ))}
+                  </div>
+                </details>
+              </section>
+            ) : [0, 2, 3].includes(lab) ? (
               <AdvancedLab
                 key={lab}
                 mode={lab === 0 ? "measure" : lab === 2 ? "neutral" : "titrate"}
@@ -373,6 +447,12 @@ function App() {
                 lang={appLang}
                 onLangChange={setAppLang}
                 onTutorState={setLabSnapshot}
+                onSelectMode={(nextMode: LabMode) => {
+                  const targetIdx = nextMode === "measure" ? 0 : nextMode === "neutral" ? 2 : 3;
+                  B(targetIdx);
+                  T(0);
+                }}
+                onBackToCovers={() => setLabView("covers")}
                 pathwayNext={
                   activePathway &&
                   currentPathwayStep?.kind === "lab" &&
@@ -399,6 +479,17 @@ function App() {
               />
             ) : (
               <>
+                <div className="lab-legacy-topbar">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      B(0);
+                      setLabView("covers");
+                    }}
+                  >
+                    العودة إلى التجارب المطوّرة
+                  </button>
+                </div>
                 <div className="legacy-lab-notice">
                   <strong>عرض أولي — لم يُطوّر إلى تجربة متكاملة بعد</strong>
                   {lab === 1
@@ -509,7 +600,7 @@ function App() {
                 </div>
               </>
             )}
-          </>
+          </div>
         )}
 
         {page === "الألعاب" && (

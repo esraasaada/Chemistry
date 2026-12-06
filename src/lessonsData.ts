@@ -929,6 +929,13 @@ export const LESSON_BOOKS: LessonBookSpec[] = [
 ];
 
 const LESSON_PAGE_STORAGE_KEY = 'chemistry_lesson_pages_v1';
+const LAST_LESSON_STORAGE_KEY = 'chemistry_last_lesson_v1';
+
+export interface LastLessonVisit {
+  lessonIndex: number;
+  pageIndex: number;
+  updatedAt: number;
+}
 
 export function getLessonCoverUrl(coverFile: string): string {
   const base = (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || '/';
@@ -957,6 +964,40 @@ export function loadSavedLessonPages(): Record<number, number> {
   }
 }
 
+export function loadLastOpenedLesson(): LastLessonVisit | null {
+  if (typeof localStorage === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(LAST_LESSON_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<LastLessonVisit>;
+    const idx = Number(parsed.lessonIndex);
+    const pageNum = Number(parsed.pageIndex);
+    const book = LESSON_BOOKS[idx];
+    if (!book || !Number.isInteger(pageNum) || pageNum < 0 || pageNum >= book.pages.length) {
+      return null;
+    }
+    return {
+      lessonIndex: idx,
+      pageIndex: pageNum,
+      updatedAt: Number(parsed.updatedAt) || 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function clearLastOpenedLessonIfMatches(lessonIndex: number): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    const current = loadLastOpenedLesson();
+    if (current && current.lessonIndex === lessonIndex) {
+      localStorage.removeItem(LAST_LESSON_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export function saveLessonPage(lessonIndex: number, pageIndex: number): Record<number, number> {
   const current = loadSavedLessonPages();
   const book = LESSON_BOOKS[lessonIndex];
@@ -966,6 +1007,12 @@ export function saveLessonPage(lessonIndex: number, pageIndex: number): Record<n
   if (typeof localStorage !== 'undefined') {
     try {
       localStorage.setItem(LESSON_PAGE_STORAGE_KEY, JSON.stringify(next));
+      const lastVisit: LastLessonVisit = {
+        lessonIndex,
+        pageIndex: clamped,
+        updatedAt: Date.now(),
+      };
+      localStorage.setItem(LAST_LESSON_STORAGE_KEY, JSON.stringify(lastVisit));
     } catch {
       // Ignore quota errors cleanly
     }

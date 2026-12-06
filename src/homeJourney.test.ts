@@ -1,11 +1,41 @@
 import { describe, expect, it } from 'vitest';
-import { LESSON_BOOKS } from './lessonsData';
+import {
+  LESSON_BOOKS,
+  clearLastOpenedLessonIfMatches,
+  loadLastOpenedLesson,
+  loadSavedLessonPages,
+  saveLessonPage,
+} from './lessonsData';
 import {
   HOME_MAP_SHORT_TITLES,
   computeHomeJourneyState,
   getHomeLabSceneUrl,
   getHomeSectionAssetUrl,
 } from './homeJourney';
+
+function installMockLocalStorage() {
+  const store = new Map<string, string>();
+  const mock = {
+    get length() {
+      return store.size;
+    },
+    clear: () => store.clear(),
+    getItem: (key: string) => (store.has(key) ? store.get(key)! : null),
+    setItem: (key: string, value: string) => {
+      store.set(key, String(value));
+    },
+    removeItem: (key: string) => {
+      store.delete(key);
+    },
+    key: (index: number) => Array.from(store.keys())[index] ?? null,
+  };
+  Object.defineProperty(globalThis, 'localStorage', {
+    value: mock,
+    configurable: true,
+    writable: true,
+  });
+  return mock;
+}
 
 describe('homeJourney state and assets', () => {
   it('displays 8 concise RTL journey map titles aligned with LESSON_BOOKS', () => {
@@ -26,6 +56,7 @@ describe('homeJourney state and assets', () => {
     const state = computeHomeJourneyState({
       done: [],
       savedPages: {},
+      lastOpenedLesson: null,
       completedPathwaySteps: {},
       completedLabs: [],
       quizScore: 0,
@@ -35,32 +66,91 @@ describe('homeJourney state and assets', () => {
     expect(state.isReturning).toBe(false);
     expect(state.ctaLabel).toBe('ابدأ رحلتك');
     expect(state.currentLessonIndex).toBe(0);
-    expect(state.resumeTarget).toEqual({ type: 'lesson', lessonIndex: 0 });
+    expect(state.lastOpenedLessonIndex).toBeNull();
+    expect(state.resumeTarget).toEqual({ type: 'lesson', lessonIndex: 0, pageIndex: 0 });
   });
 
-  it('resumes a returning student on their saved page or next pathway step with real progress', () => {
-    // Student completed lessons 0 & 1 and reached page 3 (index 2) of pH lesson
-    const readingState = computeHomeJourneyState({
-      done: [0, 1],
-      savedPages: { 2: 2 },
+  it('persists pH lesson -> مثال محلول across page flips and reloads even without a student name', () => {
+    const storage = installMockLocalStorage();
+    storage.clear();
+
+    // 1. Fresh visitor with empty storage sees Start Journey
+    const initial = computeHomeJourneyState({
+      done: [],
+      savedPages: loadSavedLessonPages(),
+      lastOpenedLesson: loadLastOpenedLesson(),
       completedPathwaySteps: {},
-      completedLabs: ['measure'],
+      completedLabs: [],
       quizScore: 0,
-      gamePoints: 40,
+      gamePoints: 0,
+    });
+    expect(initial.ctaLabel).toBe('ابدأ رحلتك');
+
+    // 2. Open Lesson 2 ("الرقم الهيدروجيني") at cover page 0
+    saveLessonPage(2, 0);
+    const afterOpen = computeHomeJourneyState({
+      done: [],
+      savedPages: loadSavedLessonPages(),
+      lastOpenedLesson: loadLastOpenedLesson(),
+      completedPathwaySteps: {},
+      completedLabs: [],
+      quizScore: 0,
+      gamePoints: 0,
+    });
+    expect(afterOpen.isReturning).toBe(true);
+    expect(afterOpen.ctaLabel).toBe('أكمل رحلتك');
+    expect(afterOpen.lastOpenedLessonIndex).toBe(2);
+    expect(afterOpen.nextTitle).toBe('الرقم الهيدروجيني');
+    expect(afterOpen.nextSubtitle).toContain('الغلاف');
+
+    // 3. Turn to page 3 ("مثال محلول")
+    saveLessonPage(2, 3);
+
+    // 4. Simulate closing & reopening browser (reading strictly from localStorage)
+    const afterReload = computeHomeJourneyState({
+      done: [],
+      savedPages: loadSavedLessonPages(),
+      lastOpenedLesson: loadLastOpenedLesson(),
+      completedPathwaySteps: {},
+      completedLabs: [],
+      quizScore: 0,
+      gamePoints: 0,
     });
 
-    expect(readingState.isReturning).toBe(true);
-    expect(readingState.ctaLabel).toBe('أكمل رحلتك');
-    expect(readingState.currentLessonIndex).toBe(2);
-    expect(readingState.nextTitle).toBe('الرقم الهيدروجيني');
-    expect(readingState.nextSubtitle).toContain('صفحة 3 من 5');
-    expect(readingState.progressPercent).toBeGreaterThan(0);
-    expect(readingState.resumeTarget).toEqual({ type: 'lesson', lessonIndex: 2 });
+    expect(afterReload.isReturning).toBe(true);
+    expect(afterReload.ctaLabel).toBe('أكمل رحلتك');
+    expect(afterReload.currentLessonIndex).toBe(2);
+    expect(afterReload.lastOpenedLessonIndex).toBe(2);
+    expect(afterReload.nextTitle).toBe('الرقم الهيدروجيني');
+    expect(afterReload.nextSubtitle).toContain('مثال محلول');
+    expect(afterReload.nextSubtitle).toContain('صفحة 4 من 5');
+    expect(afterReload.resumeTarget).toEqual({
+      type: 'lesson',
+      lessonIndex: 2,
+      pageIndex: 3,
+    });
 
-    // Student reached summary page (index 4) and completed lab step 0 -> next is Game (step 1)
+    // Opening/reading did not falsely mark Lesson 2 completed, and clearing on explicit finish advances cleanly
+    expect(afterReload.completedLessons).toEqual([]);
+    clearLastOpenedLessonIfMatches(2);
+    const afterFinish = computeHomeJourneyState({
+      done: [2],
+      savedPages: loadSavedLessonPages(),
+      lastOpenedLesson: loadLastOpenedLesson(),
+      completedPathwaySteps: {},
+      completedLabs: [],
+      quizScore: 0,
+      gamePoints: 0,
+    });
+    expect(afterFinish.completedLessons).toEqual([2]);
+    expect(afterFinish.currentLessonIndex).toBe(0);
+  });
+
+  it('continues to the next pathway step if student already began pathway on summary page', () => {
     const pathwayState = computeHomeJourneyState({
       done: [0, 1],
       savedPages: { 2: 4 },
+      lastOpenedLesson: { lessonIndex: 2, pageIndex: 4, updatedAt: Date.now() },
       completedPathwaySteps: { '2:0': true },
       completedLabs: ['measure'],
       quizScore: 0,

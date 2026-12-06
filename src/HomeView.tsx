@@ -10,7 +10,12 @@ import {
   Square,
   Volume2,
 } from 'lucide-react';
-import { LESSON_BOOKS, loadCompletedPathwaySteps, loadSavedLessonPages } from './lessonsData';
+import {
+  LESSON_BOOKS,
+  loadCompletedPathwaySteps,
+  loadLastOpenedLesson,
+  loadSavedLessonPages,
+} from './lessonsData';
 import { LessonCoverMedia } from './LessonsBook';
 import { LabCharacter } from './LabCharacters';
 import { readCompletedLabs } from './studentReport';
@@ -42,6 +47,7 @@ interface HomeViewProps {
   onExecuteResume: (target: HomeResumeTarget) => void;
   onOpenLesson: (lessonIndex: number) => void;
   onNavigateSection: (page: 'المختبر' | 'الألعاب' | 'الاختبارات') => void;
+  refreshKey?: number;
 }
 
 const QUICK_ACCESS_CARDS: {
@@ -96,22 +102,25 @@ export function HomeView({
   onExecuteResume,
   onOpenLesson,
   onNavigateSection,
+  refreshKey = 0,
 }: HomeViewProps) {
   const [sceneFailed, setSceneFailed] = useState(false);
 
   const journey = useMemo(() => {
     const savedPages = loadSavedLessonPages();
+    const lastOpenedLesson = loadLastOpenedLesson();
     const completedPathwaySteps = loadCompletedPathwaySteps();
     const { labs: completedLabs } = readCompletedLabs();
     return computeHomeJourneyState({
       done,
       savedPages,
+      lastOpenedLesson,
       completedPathwaySteps,
       completedLabs,
       quizScore,
       gamePoints,
     });
-  }, [done, quizScore, gamePoints]);
+  }, [done, quizScore, gamePoints, refreshKey]);
 
   const currentBook = LESSON_BOOKS[journey.currentLessonIndex] || LESSON_BOOKS[0];
   const cleanName = studentName.trim();
@@ -273,7 +282,8 @@ export function HomeView({
         <div className="home-journey-grid">
           {LESSON_BOOKS.map((book, idx) => {
             const isCompleted = journey.completedLessons.includes(book.index);
-            const isCurrent = !isCompleted && journey.currentLessonIndex === book.index;
+            const isLastOpened = journey.lastOpenedLessonIndex === book.index;
+            const isCurrent = isLastOpened || (!isCompleted && journey.currentLessonIndex === book.index);
             const shortTitle = HOME_MAP_SHORT_TITLES[book.index] || book.title;
             const showDesktopArrow = idx % 4 !== 3;
             const showMobileArrow = idx < LESSON_BOOKS.length - 1;
@@ -299,7 +309,15 @@ export function HomeView({
                   <div className="home-node-text">
                     <span className="home-node-title">{shortTitle}</span>
                     <span className="home-node-state">
-                      {isCompleted ? '✓ مكتمل' : isCurrent ? 'المحطة الحالية' : `الدرس ${book.index + 1}`}
+                      {isCompleted && isLastOpened
+                        ? '✓ مكتمل · آخر درس مفتوح'
+                        : isCompleted
+                          ? '✓ مكتمل'
+                          : isLastOpened
+                            ? 'آخر درس مفتوح'
+                            : isCurrent
+                              ? 'المحطة الحالية'
+                              : `الدرس ${book.index + 1}`}
                     </span>
                   </div>
 

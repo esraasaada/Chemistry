@@ -1,6 +1,23 @@
 import type { LabSnapshot } from './tutorLab';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, CheckCircle2, Gamepad2, Pause, Play, RotateCcw, Square, Volume2, VolumeX } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Droplets,
+  FlaskConical,
+  Gamepad2,
+  Grid,
+  LineChart as LineChartIcon,
+  Pause,
+  Play,
+  RotateCcw,
+  Scale,
+  Square,
+  TestTube2,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 import {
   ResponsiveContainer,
   LineChart,
@@ -13,6 +30,11 @@ import {
 } from 'recharts';
 import { LabBench } from './LabBench';
 import { LabCharacter, type CharacterMood } from './LabCharacters';
+import {
+  LAB_COVERS,
+  computeTitrationDrop,
+  evaluateEquivalenceEstimate,
+} from './labCovers';
 import { getAudioClipText } from './audioManifest';
 import { stopAllSpeech, useTutorVoice } from './tutorVoice';
 import {
@@ -81,6 +103,11 @@ const content = {
       'كأس زجاجي، محلول قوي أو ماء نقي، جهاز pH مُعايَر افتراضياً ومسبار.',
       'Glass beaker, strong solution or pure water, calibrated virtual pH meter and probe.',
     ],
+    stepper: [
+      ['تحضير العيّنة والتوقّع', 'Prepare Sample & Predict'],
+      ['إدخال مسبار القياس', 'Insert pH Probe'],
+      ['قراءة pH وتصنيف المحلول', 'Analyze & Classify'],
+    ],
     steps: [
       ['اختر المحلول وحدد تركيزه وحجمه.', 'Select the solution and set its concentration and volume.'],
       ['اكتب فرضيتك قبل القياس.', 'Write your hypothesis before measuring.'],
@@ -97,14 +124,19 @@ const content = {
       'Identify the limiting reactant, calculate reacted and excess moles, and determine pH after mixing.',
     ],
     tools: [
-      'حمض قوي، قاعدة قوية، كأسان، كأس خلط، أداة تحريك وجهاز pH.',
-      'Strong acid, strong base, reagent bottles, mixing beaker, and pH meter.',
+      'حمض قوي، قاعدة قوية، كأسان، كأس خلط، محرّك مغناطيسي وجهاز pH.',
+      'Strong acid, strong base, reagent flasks, mixing beaker, stirrer, and pH meter.',
+    ],
+    stepper: [
+      ['ضبط المحلولين والتوقّع', 'Set Reagents & Predict'],
+      ['خلط المحلولين والقياس', 'Mix & Insert Probe'],
+      ['مقارنة التوقّع بالفائض', 'Compare Prediction & Excess'],
     ],
     steps: [
       ['اختر الحمض والقاعدة وحدد التركيز والحجم لكل منهما.', 'Select the strong acid and base and set concentration and volume for each.'],
       ['توقع طبيعة الناتج في فرضيتك.', 'Predict the resulting mixture nature in your hypothesis.'],
-      ['انقر على كأس الخلط، ثم أدخل المسبار.', 'Click the mixing beaker, then insert the pH probe.'],
-      ['قارن المولات المتبقية بالقياس وسجّل استنتاجك.', 'Compare the excess moles with the pH reading and record your conclusion.'],
+      ['انقر على كأس الخلط أو زر «اخلط المحلولين»، ثم أدخل المسبار.', 'Click the mixing beaker or "Mix Solutions", then insert the pH probe.'],
+      ['قارن توقعك بالنتيجة والفائض المولي وسجّل استنتاجك.', 'Compare your prediction with excess moles and pH reading.'],
     ],
     question: ['ما طبيعة المحلول بعد الخلط؟', 'What is the nature of the solution after mixing?'],
   },
@@ -112,18 +144,23 @@ const content = {
     title: ['المعايرة الافتراضية', 'Virtual Titration'],
     badge: ['محترف المعايرة', 'Titration Pro'],
     goal: [
-      'إجراء معايرة حمض قوي بقاعدة قوية، ورسم القراءات وتحديد حجم التكافؤ من تساوي المولات.',
-      'Perform a strong acid–strong base titration, plot readings, and determine the equivalence volume.',
+      'إجراء معايرة حمض قوي بقاعدة قوية، ورسم القراءات وتقدير حجم التكافؤ من تساوي المولات.',
+      'Perform a strong acid–strong base titration, plot readings, and estimate equivalence volume.',
     ],
     tools: [
-      'سحاحة سعتها 50 مل، حمض قوي معلوم الحجم والتركيز، قاعدة قياسية، كأس وجهاز pH.',
-      '50 mL burette, strong acid of known concentration and volume, standard base, beaker, and pH meter.',
+      'سحاحة سعتها 50 مل بصمام تحكّم، دورق مخروطي على محرّك، قاعدة قياسية وجهاز pH.',
+      '50 mL burette with stopcock, conical flask on stir plate, standard base, and pH meter.',
+    ],
+    stepper: [
+      ['إعداد السحاحة والمسبار', 'Prepare Burette & Probe'],
+      ['إضافة القطرات', 'Add Drops'],
+      ['تحليل النتائج والتكافؤ', 'Analyze & Estimate Eq.'],
     ],
     steps: [
-      ['حضّر الحمض والقاعدة واكتب توقعك لحجم التكافؤ.', 'Prepare the acid and base and write your equivalence volume prediction.'],
-      ['أدخل المسبار وسجّل القراءة الابتدائية.', 'Insert the probe and record the initial pH reading.'],
-      ['افتح الصمام لإضافة 0.05 مل أو استخدم إضافة 1 مل بعيداً عن التكافؤ.', 'Open the stopcock to add 0.05 mL drops or 1 mL increments away from equivalence.'],
-      ['قرب التكافؤ استخدم القطرات، واعبره لتحديده حسابياً ثم دوّن الاستنتاج.', 'Use drops near equivalence, cross it, and record your conclusion.'],
+      ['حضّر الحمض والقاعدة واكتب فرضيتك ثم أدخل المسبار.', 'Prepare acid/base, write your hypothesis, and insert the pH probe.'],
+      ['افتح الصمام الأخضر أو اضغط «أضف قطرة» لإضافة 0.05 مل، أو أضف 1 مل بعيداً عن التكافؤ.', 'Click the stopcock or Add Drop to dispense 0.05 mL drops.'],
+      ['انقر على نقاط المنحنى لاستعراض القيم وقدّر حجم التكافؤ قبل مراجعة خط التكافؤ.', 'Inspect curve points, submit your equivalence estimate, and review the equivalence line.'],
+      ['سجّل ملاحظاتك واستنتاجك لحفظ التجربة.', 'Record observations and conclusion to complete.'],
     ],
     question: [
       'عند تكافؤ حمض قوي وقاعدة قوية عند 25°م، ما طبيعة المحلول؟',
@@ -184,6 +221,8 @@ export default function AdvancedLab({
   onTutorState,
   onActivity,
   pathwayNext,
+  onSelectMode,
+  onBackToCovers,
 }: {
   mode: LabMode;
   student: string;
@@ -192,6 +231,8 @@ export default function AdvancedLab({
   onTutorState: (value: LabSnapshot | null) => void;
   onActivity?: () => void;
   pathwayNext?: LabPathwayProps;
+  onSelectMode?: (nextMode: LabMode) => void;
+  onBackToCovers?: () => void;
 }) {
   const isAr = lang === 'ar';
   const t = (ar: string, en: string) => (isAr ? ar : en);
@@ -208,7 +249,11 @@ export default function AdvancedLab({
   const [probe, setProbe] = useState(false);
   const [run, setRun] = useState(false);
   const [added, setAdded] = useState(0);
+  const [dropTick, setDropTick] = useState(0);
   const [samples, setSamples] = useState<{ v: number; ph: number }[]>([]);
+  const [selectedPoint, setSelectedPoint] = useState<{ v: number; ph: number; source: 'recorded' | 'curve' } | null>(null);
+  const [eqEstimate, setEqEstimate] = useState('');
+  const [eqSubmitted, setEqSubmitted] = useState(false);
   const [answer, setAnswer] = useState('');
   const [encourageMuted, setEncourageMuted] = useState(false);
   const [color, setColor] = useState(false);
@@ -233,6 +278,10 @@ export default function AdvancedLab({
   useEffect(() => {
     triggeredEventsRef.current.clear();
     setJustSaved(false);
+    setSelectedPoint(null);
+    setEqEstimate('');
+    setEqSubmitted(false);
+    setDropTick(0);
   }, [mode]);
 
   useEffect(() => {
@@ -290,7 +339,6 @@ export default function AdvancedLab({
   const excessMol = result?.excessMol ?? 0;
   const equation = saltEquation(config.acid, config.base);
 
-  // Current guided step (1 = Prepare, 2 = Execute/Measure, 3 = Analyze & Save)
   const currentStep: 1 | 2 | 3 = useMemo(() => {
     if (mode === 'measure') {
       if (!measured) return hypothesis.trim().length >= 4 ? 2 : 1;
@@ -301,7 +349,6 @@ export default function AdvancedLab({
       if (!probe) return 2;
       return 3;
     }
-    // titrate
     if (!probe) return 1;
     if (!crossed) return 2;
     return 3;
@@ -332,7 +379,27 @@ export default function AdvancedLab({
       av,
       bv,
     });
-  }, [onTutorState, mode, valid, reachable, probe, run, measured, crossed, ready, ph, added, eq, excessMol, equation, config.sample, ac, bc, av, bv]);
+  }, [
+    onTutorState,
+    mode,
+    valid,
+    reachable,
+    probe,
+    run,
+    measured,
+    crossed,
+    ready,
+    ph,
+    added,
+    eq,
+    excessMol,
+    equation,
+    config.sample,
+    ac,
+    bc,
+    av,
+    bv,
+  ]);
 
   useEffect(() => () => onTutorState(null), [onTutorState]);
 
@@ -352,6 +419,11 @@ export default function AdvancedLab({
         reading: samples.find(s => Math.abs(s.v - v) < 1e-7)?.ph,
       }));
   }, [ac, av, bc, valid, mode, eq, samples]);
+
+  const eqEval = useMemo(() => {
+    if (!eqSubmitted || !valid || mode !== 'titrate') return null;
+    return evaluateEquivalenceEstimate(eqEstimate, eq);
+  }, [eqSubmitted, eqEstimate, eq, valid, mode]);
 
   function triggerEncourage(clipId: string, mood: CharacterMood = 'happy', eventKey = clipId) {
     const textAr = getAudioClipText(clipId, 'ar');
@@ -379,9 +451,18 @@ export default function AdvancedLab({
     setRun(false);
     setProbe(false);
     setAdded(0);
+    setDropTick(0);
     setSamples([]);
+    setSelectedPoint(null);
+    setEqEstimate('');
+    setEqSubmitted(false);
     setAnswer('');
-    setFeedback(t('تغير إعداد المحلول؛ أعد تنفيذ القياس أو الخلط.', 'Solution settings changed; run the measurement or mixing again.'));
+    setFeedback(
+      t(
+        'تغيّر إعداد المحلول؛ أعد تنفيذ القياس أو الخلط.',
+        'Solution settings changed; run the measurement or mixing again.',
+      ),
+    );
   }
 
   function toggleProbe() {
@@ -391,14 +472,14 @@ export default function AdvancedLab({
     if (mode !== 'neutral') {
       setRun(true);
       if (mode === 'titrate' && next) {
-        setSamples(s => [...s.filter(p => p.v !== added), { v: added, ph }]);
+        setSamples(s => [...s.filter(p => Math.abs(p.v - added) > 1e-6), { v: added, ph }]);
       }
     }
     setFeedback(
       next
         ? mode === 'neutral' && !run
-          ? t('المسبار داخل الكأس؛ اضغط «خلط المحلولين» الآن لقياس الناتج.', 'Probe inserted; click "Mix Solutions" now to measure the mixture.')
-          : t('تم غمر المسبار في المحلول. انتظر القراءة وسجّل ملاحظتك.', 'Probe immersed in the solution. Read the pH value and record your note.')
+          ? t('المسبار داخل الكأس؛ اضغط «اخلط المحلولين» الآن لقياس الناتج.', 'Probe inserted; click "Mix Solutions" now to measure the mixture.')
+          : t('تم غمر المسبار في المحلول. تابع القراءة الرقمية على الجهاز.', 'Probe immersed in the solution. Read the digital meter value.')
         : t('أُخرج المسبار؛ أدخله مجدداً لقراءة المحلول.', 'Probe removed; insert it again to read the solution.'),
     );
     if (next && (mode !== 'neutral' || run)) {
@@ -411,12 +492,12 @@ export default function AdvancedLab({
     setRun(true);
     if (probe) {
       setFeedback(
-        t('تم خلط المحلولين وقراءة الرقم الهيدروجيني للمزيج بالمسبار.', 'Solutions mixed and mixture pH measured with the probe.'),
+        t('تم سكب الحمض والقاعدة وخلطهما، وقراءة pH بالمسبار.', 'Acid and base mixed, and mixture pH measured with the probe.'),
       );
       triggerEncourage('encourage-measure-probe', 'happy');
     } else {
       setFeedback(
-        t('تم خلط المحلولين. يحدث التعادل دون تصاعد غاز؛ أدخل المسبار لقياس الناتج.', 'Solutions mixed. Neutralization occurs with no gas evolved; insert the probe to measure.'),
+        t('تم خلط المحلولين. أدخل المسبار الآن لقياس الناتج ومقارنته بتوقعك.', 'Solutions mixed. Insert the pH probe to measure and compare with your prediction.'),
       );
       triggerEncourage('encourage-neutral-mix', 'happy');
     }
@@ -428,25 +509,28 @@ export default function AdvancedLab({
       setFeedback(t('أدخل المسبار أولاً لتسجيل قراءات المعايرة.', 'Insert the probe first to record titration readings.'));
       return;
     }
-    const next = Math.min(50, Math.round((added + ml) * 100) / 100);
-    if (next === added) return;
+    const calc = computeTitrationDrop(ac, av, bc, added, ml);
+    if (!calc) return;
     setRun(true);
-    setAdded(next);
-    const p = neutralize(ac, av, bc, next).ph;
-    setSamples(s => [...s, { v: next, ph: p }]);
+    setAdded(calc.nextAdded);
+    setDropTick(t => t + 1);
+    setSamples(s => [...s.filter(p => Math.abs(p.v - calc.nextAdded) > 1e-6), { v: calc.nextAdded, ph: calc.ph }]);
+    setSelectedPoint({ v: calc.nextAdded, ph: calc.ph, source: 'recorded' });
     setAnswer('');
     triggeredEventsRef.current.delete('encourage-correct');
     triggeredEventsRef.current.delete('hint-titrate');
     triggeredEventsRef.current.delete('encourage-complete');
-    const hitEq = added < eq && next >= eq;
     setFeedback(
-      next >= eq
-        ? t(`وصلت إلى حجم التكافؤ أو تجاوزته (${fmt(eq)} مل). قارن المولات والمنحنى.`, `Reached or passed equivalence volume (${fmt(eq)} mL). Compare moles and the curve.`)
-        : t(`أضفت ${fmt(ml)} مل؛ سجّل تغير الرقم الهيدروجيني.`, `Added ${fmt(ml)} mL; observe the pH change.`),
+      calc.nextAdded >= calc.eq
+        ? t(
+            'وصلت إلى منطقة التكافؤ أو تجاوزتها. افحص المنحنى وقدّر حجم التكافؤ للمراجعة.',
+            'Reached or passed equivalence region. Inspect the curve and submit your equivalence estimate.',
+          )
+        : t(`أضفت ${fmt(ml)} مل؛ لاحظ تغيّر pH على الشاشة والمنحنى.`, `Added ${fmt(ml)} mL; observe the pH update on the meter and curve.`),
     );
-    if (hitEq) {
+    if (calc.hitEquivalence) {
       triggerEncourage('encourage-titrate-eq', 'celebrate');
-    } else if (next < eq && !triggeredEventsRef.current.has('encourage-titrate-drop')) {
+    } else if (calc.nextAdded < calc.eq && !triggeredEventsRef.current.has('encourage-titrate-drop')) {
       triggerEncourage('encourage-titrate-drop', 'happy');
     }
   }
@@ -497,7 +581,11 @@ export default function AdvancedLab({
     setRun(false);
     setProbe(false);
     setAdded(0);
+    setDropTick(0);
     setSamples([]);
+    setSelectedPoint(null);
+    setEqEstimate('');
+    setEqSubmitted(false);
     setAnswer('');
     setHypothesis('');
     setNotes('');
@@ -563,33 +651,102 @@ export default function AdvancedLab({
   const isAnyAudioActive =
     labAudio.status === 'speaking' || labAudio.status === 'paused' || labAudio.status === 'loading';
 
-  const visibleFeedback = feedback || t('حضّر المحاليل، واكتب فرضيتك، ثم استخدم أدوات الطاولة.', 'Prepare your solutions, write your hypothesis, then use the bench tools.');
+  const visibleFeedback =
+    feedback ||
+    t(
+      'اتبع خطوات التجربة على اليمين، ونفّذ القياس على طاولة المختبر.',
+      'Follow the experiment steps and operate the instruments on the bench.',
+    );
+
+  // Primary action button logic under center workbench (matches mockup layout)
+  const primaryActionLabel =
+    mode === 'measure'
+      ? probe
+        ? t('إخراج المسبار', 'Remove Probe')
+        : t('أدخل المسبار', 'Insert Probe')
+      : mode === 'neutral'
+        ? !run
+          ? t('اخلط المحلولين', 'Mix Solutions')
+          : !probe
+            ? t('أدخل المسبار للقياس', 'Insert Probe to Measure')
+            : t('تم القياس بالمسبار ✓', 'Measured ✓')
+        : !probe
+          ? t('أدخل المسبار لبدء المعايرة', 'Insert Probe to Start')
+          : t('أضف قطرة', 'Add Drop');
+
+  const handlePrimaryAction = () => {
+    if (mode === 'measure') {
+      toggleProbe();
+    } else if (mode === 'neutral') {
+      if (!run) mix();
+      else if (!probe) toggleProbe();
+    } else {
+      if (!probe) toggleProbe();
+      else drop(0.05);
+    }
+  };
+
+  const primaryDisabled =
+    !valid ||
+    !reachable ||
+    (mode === 'neutral' && run && probe) ||
+    (mode === 'titrate' && probe && added >= 50);
+
+  const stepperIcons =
+    mode === 'measure'
+      ? [TestTube2, FlaskConical, LineChartIcon]
+      : mode === 'neutral'
+        ? [Scale, FlaskConical, LineChartIcon]
+        : [TestTube2, Droplets, LineChartIcon];
 
   return (
     <section className="advanced-lab" dir={isAr ? 'rtl' : 'ltr'} lang={lang} aria-label={data.title[isAr ? 0 : 1]}>
-      <div className="lab-heading">
-        <div>
-          <span className="section-eyebrow">{t('مختبر تفاعلي • 25°م', 'Interactive Laboratory • 25°C')}</span>
-          <h2>{data.title[isAr ? 0 : 1]}</h2>
-          <p>{t('توقّع، نفّذ، ثم فسّر ما تراه.', 'Predict, experiment, then explain what you observe.')}</p>
+      {/* Studio Top Bar (Mockup-aligned Header & Experiment Tabs) */}
+      <div className="lab-studio-topbar">
+        <div className="lab-studio-brand">
+          <span className="studio-flask-badge" aria-hidden="true">
+            <FlaskConical size={20} />
+          </span>
+          <div>
+            <h2>{data.title[isAr ? 0 : 1]}</h2>
+            <p className="studio-subline">{t('المختبر الافتراضي • محاكاة دقيقة عند 25°م', 'Virtual Laboratory • 25°C Precision Simulation')}</p>
+          </div>
         </div>
 
+        {onSelectMode && (
+          <nav className="lab-mode-pills" aria-label={t('التجارب المتقدمة', 'Virtual Lab Experiments')}>
+            {LAB_COVERS.map(c => {
+              const Icon = c.mode === 'measure' ? TestTube2 : c.mode === 'neutral' ? Scale : Droplets;
+              const active = c.mode === mode;
+              return (
+                <button
+                  key={c.mode}
+                  type="button"
+                  className={`lab-mode-pill ${active ? 'active' : ''}`}
+                  aria-current={active ? 'page' : undefined}
+                  onClick={() => onSelectMode(c.mode)}
+                >
+                  <Icon size={16} aria-hidden="true" />
+                  <span>{isAr ? c.shortLabelAr : c.shortLabelEn}</span>
+                </button>
+              );
+            })}
+          </nav>
+        )}
+
         <div className="lab-heading-controls">
+          {onBackToCovers && (
+            <button type="button" className="studio-ghost-btn" onClick={onBackToCovers}>
+              <Grid size={15} aria-hidden="true" />
+              <span>{t('أغلفة التجارب', 'All Covers')}</span>
+            </button>
+          )}
+
           <div className="lang-segmented" role="group" aria-label={t('لغة المختبر', 'Lab language')}>
-            <button
-              type="button"
-              className={isAr ? 'active' : ''}
-              aria-pressed={isAr}
-              onClick={() => onLangChange('ar')}
-            >
+            <button type="button" className={isAr ? 'active' : ''} aria-pressed={isAr} onClick={() => onLangChange('ar')}>
               العربية
             </button>
-            <button
-              type="button"
-              className={!isAr ? 'active' : ''}
-              aria-pressed={!isAr}
-              onClick={() => onLangChange('en')}
-            >
+            <button type="button" className={!isAr ? 'active' : ''} aria-pressed={!isAr} onClick={() => onLangChange('en')}>
               English
             </button>
           </div>
@@ -607,13 +764,13 @@ export default function AdvancedLab({
             }}
           >
             {encourageMuted ? <VolumeX size={16} aria-hidden="true" /> : <Volume2 size={16} aria-hidden="true" />}
-            {encourageMuted ? t('تشغيل صوت التشجيع', 'Unmute Encouragement') : t('كتم التشجيع', 'Mute Encouragement')}
+            {encourageMuted ? t('تشغيل التشجيع', 'Unmute Audio') : t('كتم التشجيع', 'Mute Audio')}
           </button>
 
           {pathwayNext && (
-            <button type="button" onClick={pathwayNext.onReturnToLesson}>
-              {isAr ? <ArrowRight size={16} aria-hidden="true" /> : <ArrowLeft size={16} aria-hidden="true" />}
-              {t('العودة إلى الدرس', 'Return to Lesson')}
+            <button type="button" className="studio-ghost-btn" onClick={pathwayNext.onReturnToLesson}>
+              {isAr ? <ArrowRight size={15} aria-hidden="true" /> : <ArrowLeft size={15} aria-hidden="true" />}
+              <span>{t('العودة للدرس', 'Back to Lesson')}</span>
             </button>
           )}
         </div>
@@ -621,183 +778,142 @@ export default function AdvancedLab({
 
       <LabProgress lang={lang} />
 
-      {/* Guided Step Audio Bar */}
-      <div className="lab-step-guide-bar">
-        <LabCharacter variant="guide" mood="happy" lang={lang} className="lab-guide-avatar" />
-        <div className="lab-step-guide-copy">
-          <span className="step-pill">
-            {t(`التوجيه الصوتي • الخطوة ${currentStep} من ٣`, `Voice Guide • Step ${currentStep} of 3`)}
-          </span>
-          <p>{stepGuideText}</p>
-          <div className="step-audio-actions">
-            {!isStepAudioActive ? (
-              <button type="button" className="primary audio-ctrl-btn" onClick={playStepGuide}>
-                <Volume2 size={16} aria-hidden="true" />
-                {t('استمع للتعليمات', 'Listen to Instructions')}
-              </button>
-            ) : (
-              <>
-                <button type="button" className="primary audio-ctrl-btn" onClick={labAudio.pause}>
-                  {labAudio.status === 'paused' ? (
-                    <>
-                      <Play size={15} aria-hidden="true" /> {t('استئناف', 'Resume')}
-                    </>
-                  ) : (
-                    <>
-                      <Pause size={15} aria-hidden="true" /> {t('إيقاف مؤقت', 'Pause')}
-                    </>
-                  )}
-                </button>
-                <button type="button" className="audio-ctrl-btn" onClick={labAudio.stop}>
-                  <Square size={14} aria-hidden="true" /> {t('إيقاف', 'Stop')}
-                </button>
-              </>
-            )}
-            <button type="button" className="audio-ctrl-btn" onClick={playStepGuide}>
-              <RotateCcw size={15} aria-hidden="true" /> {t('إعادة', 'Replay')}
-            </button>
-            {labAudio.voiceNotice && (
-              <span className="inline-audio-notice" role="status">
-                {labAudio.voiceNotice}
-              </span>
-            )}
-          </div>
-        </div>
-      </div>
+      {/* 3-Column Studio Workbench Grid (RTL Desktop: Steps Right | Bench Center | Results Left; Mobile: Steps -> Bench -> Results) */}
+      <div className="lab-studio-grid">
+        {/* Column 1 (Right on Desktop RTL, 1st on Mobile): Steps & Setup */}
+        <aside className="lab-col-steps">
+          <div className="lab-panel lab-stepper-card">
+            <div className="lab-card-header">
+              <FlaskConical size={18} aria-hidden="true" />
+              <h3>{t('خطوات التجربة', 'Experiment Steps')}</h3>
+            </div>
 
-      {/* Action-Linked Encouragement & Hint Panel (text stays visible even when muted) */}
-      {encouragement && (
-        <div className={`lab-encouragement-banner mood-${encouragement.mood}`} role="status" aria-live="polite">
-          <LabCharacter
-            variant={encouragement.mood === 'celebrate' ? 'celebrate' : 'encourage'}
-            mood={encouragement.mood}
-            lang={lang}
-            className="lab-encourage-avatar"
-          />
-          <div className="lab-encouragement-body">
-            <strong>
-              {encouragement.mood === 'hint'
-                ? t('تلميح إرشادي للمحاولة التالية', 'Helpful Hint for Your Next Try')
-                : encouragement.mood === 'celebrate'
-                  ? t('إنجاز مخبري رائع!', 'Awesome Lab Achievement!')
-                  : t('تشجيع المعلم الافتراضي', 'Lab Encouragement')}
-            </strong>
-            <p>{isAr ? encouragement.textAr : encouragement.textEn}</p>
-            <div className="step-audio-actions">
-              <button
-                type="button"
-                className="audio-ctrl-btn"
-                onClick={() =>
-                  labAudio.playClip(
-                    encouragement.clipId,
-                    isAr ? encouragement.textAr : encouragement.textEn,
-                    undefined,
-                    `encourage-${encouragement.clipId}`,
-                  )
-                }
-              >
-                <RotateCcw size={14} aria-hidden="true" /> {t('تشغيل / إعادة الصوت', 'Play / Replay Audio')}
-              </button>
-              {isAnyAudioActive && (
-                <>
-                  <button type="button" className="audio-ctrl-btn" onClick={labAudio.pause}>
-                    {labAudio.status === 'paused' ? t('استئناف', 'Resume') : t('إيقاف مؤقت', 'Pause')}
-                  </button>
-                  <button type="button" className="audio-ctrl-btn" onClick={labAudio.stop}>
-                    {t('إيقاف', 'Stop')}
-                  </button>
-                </>
-              )}
-              {encourageMuted && (
-                <small className="muted-badge">{t('صوت التشجيع مكتوم (النص ظاهر)', 'Encouragement muted (text visible)')}</small>
-              )}
+            <ol className="lab-vertical-stepper">
+              {data.stepper.map((labelPair, idx) => {
+                const stepNum = (idx + 1) as 1 | 2 | 3;
+                const StepIcon = stepperIcons[idx];
+                const isActive = currentStep === stepNum;
+                const isDone = currentStep > stepNum || (stepNum === 3 && ready);
+                return (
+                  <li
+                    key={stepNum}
+                    className={`stepper-item ${isActive ? 'active' : ''} ${isDone ? 'done' : ''}`}
+                    aria-current={isActive ? 'step' : undefined}
+                  >
+                    <span className="stepper-num">{isDone ? '✓' : stepNum}</span>
+                    <span className="stepper-icon-box" aria-hidden="true">
+                      <StepIcon size={17} />
+                    </span>
+                    <span className="stepper-text">{labelPair[isAr ? 0 : 1]}</span>
+                  </li>
+                );
+              })}
+            </ol>
+
+            <div className="stepper-active-hint">
+              <span className="step-pill">{t(`الخطوة الحالية: ${currentStep} من ٣`, `Current Step: ${currentStep} of 3`)}</span>
+              <p>{stepGuideText}</p>
             </div>
           </div>
-        </div>
-      )}
 
-      <div className="lab-workspace">
-        <aside className="lab-setup">
-          <h3>{t('١. تحضير التجربة', '1. Experiment Setup')}</h3>
-          {mode === 'measure' ? (
-            <>
-              <label>
-                {t('المحلول', 'Solution')}
-                <select value={config.sample} onChange={e => change('sample', e.target.value)}>
-                  <option value="acid">{t('حمض الهيدروكلوريك HCl', 'Hydrochloric Acid HCl')}</option>
-                  <option value="base">{t('هيدروكسيد الصوديوم NaOH', 'Sodium Hydroxide NaOH')}</option>
-                  <option value="water">{t('ماء نقي', 'Pure Water')}</option>
-                </select>
-              </label>
-              {config.sample !== 'water' && numeric(t('التركيز (مول/لتر)', 'Concentration (mol/L)'), 'ac', 1e-9, 1, 'any')}
-              {numeric(t('حجم العينة (مل)', 'Sample Volume (mL)'), 'av', 1, 250, '1')}
-            </>
-          ) : (
-            <>
-              <label>
-                {t('الحمض القوي', 'Strong Acid')}
-                <select value={config.acid} onChange={e => change('acid', e.target.value)}>
-                  {acidMaterials.map(a => (
-                    <option key={a.id} value={a.id}>
-                      {isAr ? a.name : ACID_NAMES_EN[a.id] || a.name} {a.formula}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {numeric(t('تركيز الحمض (مول/لتر)', 'Acid Concentration (mol/L)'), 'ac', 1e-9, 1, 'any')}
-              {numeric(t('حجم الحمض (مل)', 'Acid Volume (mL)'), 'av', 1, 250, '1')}
+          <div className="lab-panel lab-setup-card">
+            <h3>{t('إعداد التجربة والتوقّع', 'Setup & Prediction')}</h3>
+            {mode === 'measure' ? (
+              <>
+                <label>
+                  {t('المحلول', 'Solution')}
+                  <select value={config.sample} onChange={e => change('sample', e.target.value)}>
+                    <option value="acid">{t('حمض الهيدروكلوريك HCl', 'Hydrochloric Acid HCl')}</option>
+                    <option value="base">{t('هيدروكسيد الصوديوم NaOH', 'Sodium Hydroxide NaOH')}</option>
+                    <option value="water">{t('ماء نقي', 'Pure Water')}</option>
+                  </select>
+                </label>
+                {config.sample !== 'water' && numeric(t('التركيز (مول/لتر)', 'Concentration (mol/L)'), 'ac', 1e-9, 1, 'any')}
+                {numeric(t('حجم العينة (مل)', 'Sample Volume (mL)'), 'av', 1, 250, '1')}
+              </>
+            ) : (
+              <>
+                <label>
+                  {t('الحمض القوي', 'Strong Acid')}
+                  <select value={config.acid} onChange={e => change('acid', e.target.value)}>
+                    {acidMaterials.map(a => (
+                      <option key={a.id} value={a.id}>
+                        {isAr ? a.name : ACID_NAMES_EN[a.id] || a.name} {a.formula}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div className="setup-pair-grid">
+                  {numeric(t('تركيز الحمض (مول/لتر)', 'Acid Conc. (M)'), 'ac', 1e-9, 1, 'any')}
+                  {numeric(t('حجم الحمض (مل)', 'Acid Vol. (mL)'), 'av', 1, 250, '1')}
+                </div>
 
-              <label>
-                {t('القاعدة القوية', 'Strong Base')}
-                <select value={config.base} onChange={e => change('base', e.target.value)}>
-                  {baseMaterials.map(a => (
-                    <option key={a.id} value={a.id}>
-                      {isAr ? a.name : BASE_NAMES_EN[a.id] || a.name} {a.formula}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {numeric(t('تركيز القاعدة (مول/لتر)', 'Base Concentration (mol/L)'), 'bc', 1e-9, 1, 'any')}
-              {mode === 'neutral' && numeric(t('حجم القاعدة (مل)', 'Base Volume (mL)'), 'bv', 1, 250, '1')}
-            </>
-          )}
-
-          {!valid && (
-            <p role="alert" className="lab-error">
-              {t(
-                'أدخل قيماً صالحة: التركيز من 10⁻⁹ إلى 1 مول/لتر، والحجم من 1 إلى 250 مل. لا يُقبل حقل فارغ.',
-                'Enter valid values: concentration from 10⁻⁹ to 1 mol/L and volume from 1 to 250 mL. Blank fields are invalid.',
-              )}
-            </p>
-          )}
-          {valid && !reachable && (
-            <p role="alert" className="lab-error">
-              {t(
-                `حجم التكافؤ ${fmt(eq)} مل خارج المجال التعليمي المتاح (0.05–49.95 مل). عدّل التركيز أو الحجم لتتمكن من عبور التكافؤ ضمن سحاحة 50 مل.`,
-                `Equivalence volume (${fmt(eq)} mL) is outside the 0.05–49.95 mL burette range. Adjust concentration or volume to cross equivalence.`,
-              )}
-            </p>
-          )}
-
-          <label className="lab-toggle">
-            <input type="checkbox" checked={color} onChange={e => handleColorToggle(e.target.checked)} />
-            {t('تلوين توضيحي بحسب pH (ليس لون المحلول الحقيقي)', 'Illustrative pH color cue (not real solution color)')}
-          </label>
-          <p className="lab-small">
-            {t(
-              'الأحماض والقواعد المختارة عديمة اللون دون كاشف. الفقاعات ليست ناتجاً لهذا التعادل.',
-              'Selected strong acids and bases are colorless without an indicator. No gas bubbles form in this neutralization.',
+                <label>
+                  {t('القاعدة القوية', 'Strong Base')}
+                  <select value={config.base} onChange={e => change('base', e.target.value)}>
+                    {baseMaterials.map(a => (
+                      <option key={a.id} value={a.id}>
+                        {isAr ? a.name : BASE_NAMES_EN[a.id] || a.name} {a.formula}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div className="setup-pair-grid">
+                  {numeric(t('تركيز القاعدة (مول/لتر)', 'Base Conc. (M)'), 'bc', 1e-9, 1, 'any')}
+                  {mode === 'neutral' && numeric(t('حجم القاعدة (مل)', 'Base Vol. (mL)'), 'bv', 1, 250, '1')}
+                </div>
+              </>
             )}
-          </p>
+
+            <label className="setup-hypothesis-field">
+              {mode === 'neutral'
+                ? t('توقّعك قبل الخلط (الفرضية)', 'Your Prediction Before Mixing')
+                : t('الفرضية قبل التجربة (٨ أحرف+)', 'Hypothesis Before Running (8+ chars)')}
+              <textarea
+                rows={2}
+                value={hypothesis}
+                onChange={e => setHypothesis(e.target.value)}
+                placeholder={
+                  mode === 'neutral'
+                    ? t('أتوقع أن يكون الناتج حمضياً / متعادلاً / قاعدياً لأن…', 'I expect the mixture to be acidic/neutral/basic because…')
+                    : t('أتوقع أن… لأن…', 'I predict that… because…')
+                }
+              />
+            </label>
+
+            {!valid && (
+              <p role="alert" className="lab-error">
+                {t(
+                  'أدخل قيماً صالحة: التركيز من 10⁻⁹ إلى 1 مول/لتر، والحجم من 1 إلى 250 مل.',
+                  'Enter valid values: concentration 10⁻⁹–1 M, volume 1–250 mL.',
+                )}
+              </p>
+            )}
+            {valid && !reachable && (
+              <p role="alert" className="lab-error">
+                {t(
+                  `حجم التكافؤ (${fmt(eq)} مل) خارج سعة السحاحة (0.05–49.95 مل). عدّل التركيز أو الحجم.`,
+                  `Equivalence volume (${fmt(eq)} mL) is outside the 0.05–49.95 mL burette range.`,
+                )}
+              </p>
+            )}
+
+            <label className="lab-toggle">
+              <input type="checkbox" checked={color} onChange={e => handleColorToggle(e.target.checked)} />
+              {t('تلوين توضيحي للكاشف بحسب pH', 'Illustrative pH indicator color cue')}
+            </label>
+          </div>
         </aside>
 
-        <div className="lab-instruments">
+        {/* Column 2 (Center on Desktop, 2nd on Mobile): Workbench + Action Buttons + Listen */}
+        <div className="lab-col-bench">
           <LabBench
             mode={mode}
             lang={lang}
             active={run}
             volume={mode === 'measure' ? av : av + (mode === 'neutral' && run ? bv : mode === 'titrate' ? added : 0)}
             added={added}
+            dropTick={dropTick}
             probe={probe}
             disabled={!valid || !reachable}
             onProbe={toggleProbe}
@@ -807,252 +923,438 @@ export default function AdvancedLab({
             indicator={color}
             acidFormula={acidMaterials.find(a => a.id === config.acid)!.formula}
             baseFormula={baseMaterials.find(b => b.id === config.base)!.formula}
+            sampleKind={config.sample}
           />
 
-          <div className="instrument-actions">
-            <button type="button" disabled={!valid} onClick={toggleProbe}>
-              {probe ? t('إخراج المسبار', 'Remove Probe') : t('إدخال المسبار', 'Insert Probe')}
+          {/* Big Primary Action + Listen to Instructions (Matching Mockup Bottom Bar) */}
+          <div className="bench-primary-controls">
+            <button
+              type="button"
+              className="bench-cta-primary"
+              disabled={primaryDisabled}
+              onClick={handlePrimaryAction}
+            >
+              {mode === 'titrate' ? (
+                <Droplets size={20} aria-hidden="true" />
+              ) : (
+                <FlaskConical size={20} aria-hidden="true" />
+              )}
+              <span>{primaryActionLabel}</span>
             </button>
-            {mode === 'neutral' && (
-              <button type="button" className="primary" disabled={!valid} onClick={mix}>
-                {t('خلط المحلولين', 'Mix Solutions')}
+
+            {!isStepAudioActive ? (
+              <button type="button" className="bench-cta-audio" onClick={playStepGuide}>
+                <Volume2 size={20} aria-hidden="true" />
+                <span>{t('استمع للتعليمات', 'Listen to Instructions')}</span>
+              </button>
+            ) : (
+              <div className="bench-audio-playback-group">
+                <button type="button" className="bench-cta-audio active" onClick={labAudio.pause}>
+                  {labAudio.status === 'paused' ? (
+                    <>
+                      <Play size={16} aria-hidden="true" /> {t('استئناف', 'Resume')}
+                    </>
+                  ) : (
+                    <>
+                      <Pause size={16} aria-hidden="true" /> {t('إيقاف مؤقت', 'Pause')}
+                    </>
+                  )}
+                </button>
+                <button type="button" className="audio-ctrl-btn" onClick={labAudio.stop} aria-label={t('إيقاف الصوت', 'Stop audio')}>
+                  <Square size={14} aria-hidden="true" />
+                </button>
+                <button type="button" className="audio-ctrl-btn" onClick={playStepGuide} aria-label={t('إعادة التعليمات', 'Replay')}>
+                  <RotateCcw size={14} aria-hidden="true" />
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="instrument-actions secondary-actions">
+            {mode !== 'measure' && (
+              <button type="button" disabled={!valid || !reachable} onClick={toggleProbe}>
+                {probe ? t('إخراج المسبار', 'Remove Probe') : t('إدخال المسبار', 'Insert Probe')}
               </button>
             )}
             {mode === 'titrate' && (
-              <>
-                <button type="button" className="primary" disabled={!valid || !reachable || added >= 50} onClick={() => drop(0.05)}>
-                  {t('قطرة 0.05 مل', 'Add 0.05 mL Drop')}
-                </button>
-                <button type="button" disabled={!valid || !reachable || added >= 50} onClick={() => drop(1)}>
-                  {t('إضافة 1 مل', 'Add 1 mL')}
-                </button>
-              </>
+              <button type="button" disabled={!valid || !reachable || added >= 50} onClick={() => drop(1)}>
+                {t('إضافة 1 مل', 'Add 1 mL')}
+              </button>
             )}
             <button type="button" onClick={reset}>
-              {t('إعادة التجربة', 'Reset Experiment')}
+              <RotateCcw size={15} aria-hidden="true" />
+              <span>{t('إعادة التجربة', 'Reset Experiment')}</span>
             </button>
+            {labAudio.voiceNotice && (
+              <span className="inline-audio-notice" role="status">
+                {labAudio.voiceNotice}
+              </span>
+            )}
           </div>
 
           <div className="lab-live" role="status" aria-live="polite">
             {visibleFeedback}
           </div>
 
-          <div className="lab-readouts">
+          {encouragement && (
+            <div className={`lab-encouragement-banner mood-${encouragement.mood}`} role="status" aria-live="polite">
+              <LabCharacter
+                variant={encouragement.mood === 'celebrate' ? 'celebrate' : 'encourage'}
+                mood={encouragement.mood}
+                lang={lang}
+                className="lab-encourage-avatar"
+              />
+              <div className="lab-encouragement-body">
+                <strong>
+                  {encouragement.mood === 'hint'
+                    ? t('تلميح إرشادي للمحاولة التالية', 'Helpful Hint for Your Next Try')
+                    : encouragement.mood === 'celebrate'
+                      ? t('إنجاز مخبري رائع!', 'Awesome Lab Achievement!')
+                      : t('تشجيع المعلم الافتراضي', 'Lab Encouragement')}
+                </strong>
+                <p>{isAr ? encouragement.textAr : encouragement.textEn}</p>
+                <div className="step-audio-actions">
+                  <button
+                    type="button"
+                    className="audio-ctrl-btn"
+                    onClick={() =>
+                      labAudio.playClip(
+                        encouragement.clipId,
+                        isAr ? encouragement.textAr : encouragement.textEn,
+                        undefined,
+                        `encourage-${encouragement.clipId}`,
+                      )
+                    }
+                  >
+                    <RotateCcw size={14} aria-hidden="true" /> {t('تشغيل الصوت', 'Play Audio')}
+                  </button>
+                  {isAnyAudioActive && (
+                    <button type="button" className="audio-ctrl-btn" onClick={labAudio.stop}>
+                      {t('إيقاف', 'Stop')}
+                    </button>
+                  )}
+                  {encourageMuted && (
+                    <small className="muted-badge">{t('الصوت مكتوم (النص ظاهر)', 'Muted (text shown)')}</small>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Column 3 (Left on Desktop RTL, 3rd on Mobile): Readings, Comparison & Chart/Table */}
+        <aside className="lab-col-results">
+          {/* Live pH + Volume Cards */}
+          <div className="lab-readouts compact-readouts">
             <div>
-              <span>{t('الرقم الهيدروجيني', 'pH Value')}</span>
-              <strong data-testid="lab-ph">{measured ? ph.toFixed(4) : '—'}</strong>
+              <span>{t('الرقم الهيدروجيني (pH)', 'Measured pH')}</span>
+              <strong data-testid="lab-ph">{measured ? ph.toFixed(2) : '—'}</strong>
               <small>
-                {measured ? phClassLabel(phClass(ph), lang) : t('أجرِ التجربة وأدخل المسبار', 'Run experiment & insert probe')}
+                {measured ? phClassLabel(phClass(ph), lang) : t('أجرِ التجربة وأدخل المسبار', 'Run & insert probe')}
               </small>
             </div>
             <div>
               <span>
-                {mode === 'titrate' ? t('حجم القاعدة المضاف', 'Base Volume Added') : t('حجم المحلول', 'Solution Volume')}
+                {mode === 'titrate' ? t('حجم القاعدة المضاف', 'Base Added') : t('حجم المحلول', 'Solution Volume')}
               </span>
               <strong>
                 {valid ? fmt(mode === 'titrate' ? added : mode === 'neutral' && run ? av + bv : av) : '—'}{' '}
                 <small>{t('مل', 'mL')}</small>
               </strong>
-              <small>{t('درجة الحرارة: 25°م', 'Temperature: 25°C')}</small>
+              <small>{t('درجة الحرارة: 25°م', '25°C • 1 atm')}</small>
             </div>
           </div>
 
-          <div className="ph-ruler" aria-label={t('مقياس مرجعي للرقم الهيدروجيني من صفر إلى أربعة عشر', 'Reference pH scale from 0 to 14')}>
-            <div />
-            {[0, 2, 4, 6, 7, 8, 10, 12, 14].map(v => (
-              <span key={v} style={{ left: `${(v / 14) * 100}%` }}>
-                {v}
-              </span>
-            ))}
-            {measured && <b style={{ left: `${(Math.max(0, Math.min(14, ph)) / 14) * 100}%` }}>▼</b>}
+          {/* pH Ruler */}
+          <div className="lab-panel compact-ruler-card">
+            <div className="ph-ruler" aria-label={t('مقياس الرقم الهيدروجيني من 0 إلى 14', 'Reference pH scale from 0 to 14')}>
+              <div />
+              {[0, 2, 4, 6, 7, 8, 10, 12, 14].map(v => (
+                <span key={v} style={{ left: `${(v / 14) * 100}%` }}>
+                  {v}
+                </span>
+              ))}
+              {measured && <b style={{ left: `${(Math.max(0, Math.min(14, ph)) / 14) * 100}%` }}>▼</b>}
+            </div>
           </div>
-          <p className="lab-small">
-            {t(
-              'التصنيف يستخدم القيمة الحسابية غير المقربة؛ الرقم المعروض مقرب إلى أربع منازل. رسم الأدوات توضيحي ولا يمثل تدريجاً حجمياً معايراً.',
-              'Classification uses the exact unrounded calculation; displayed pH is rounded to four decimal places.',
-            )}
-          </p>
-        </div>
-      </div>
 
-      {mode === 'titrate' && (
-        <section className="lab-panel">
-          <h3>{t('منحنى المعايرة', 'Titration Curve')}</h3>
-          <p>
-            {t(
-              'الخط نموذج حسابي متوقع، والنقاط قراءاتك المسجلة بالمسبار. التكافؤ النظري:',
-              'The line shows the theoretical curve, and dots show your probe readings. Theoretical equivalence:',
-            )}{' '}
-            <strong>
-              {valid ? fmt(eq) : '—'} {t('مل', 'mL')}
-            </strong>
-            .
-          </p>
-          <div className="titration-chart" dir="ltr">
-            <ResponsiveContainer width="100%" height={280}>
-              <LineChart data={curve} margin={{ top: 20, right: 30, left: 10, bottom: 25 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#64748b44" />
-                <XAxis
-                  dataKey="v"
-                  type="number"
-                  domain={[0, Math.min(50, Math.max(2, eq * 2, added + 1))]}
-                  allowDataOverflow
-                  label={{ value: t('حجم القاعدة المضاف (مل)', 'Base Added (mL)'), position: 'bottom', offset: 4 }}
-                />
-                <YAxis domain={[0, 14]} label={{ value: 'pH', angle: -90, position: 'insideLeft' }} />
-                <Tooltip
-                  labelFormatter={v => `${Number(v).toFixed(2)} ${t('مل', 'mL')}`}
-                  formatter={(value: number, name: string) => [
-                    value.toFixed(4),
-                    name === 'ph' ? t('القيمة النظرية', 'Theoretical pH') : t('قراءة مسجلة', 'Recorded Reading'),
-                  ]}
-                />
-                <Line type="linear" dataKey="ph" stroke="#0d9488" dot={false} isAnimationActive={false} />
-                {valid && eq <= 50 && (
-                  <ReferenceLine x={eq} stroke="#a855f7" strokeDasharray="4 4" label={t('التكافؤ', 'Equiv.')} />
-                )}
-                {samples.length > 0 && (
-                  <Line
-                    data={samples}
-                    type="linear"
-                    dataKey="ph"
-                    name={t('قراءة مسجلة', 'Recorded Reading')}
-                    stroke="transparent"
-                    dot={{ fill: '#f97316', r: 4 }}
-                    isAnimationActive={false}
-                  />
-                )}
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-          <p>
-            {t('عدد القراءات:', 'Readings count:')} {samples.length} •{' '}
-            {crossed
-              ? t('✓ سُجّلت قراءات قبل التكافؤ وعنده أو بعده وعُبر التكافؤ.', '✓ Readings recorded before, at/past equivalence.')
-              : t('لإكمال التجربة، سجّل قراءة ابتدائية وأضف القاعدة حتى تتجاوز حجم التكافؤ.', 'To complete, record an initial reading and add base past equivalence.')}
-          </p>
-          {samples.length > 0 && (
-            <details>
-              <summary>
-                {t(`جدول القراءات (${samples.length})`, `Readings Table (${samples.length})`)}
-              </summary>
-              <div className="reading-table">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>{t('حجم القاعدة (مل)', 'Base Volume (mL)')}</th>
-                      <th>pH</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {samples.map((s, i) => (
-                      <tr key={i}>
-                        <td>{s.v.toFixed(2)}</td>
-                        <td>{s.ph.toFixed(4)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+          {/* NEUTRALIZATION: Side-by-side Prediction vs Measured Result */}
+          {mode === 'neutral' && (
+            <div className="lab-panel comparison-card">
+              <div className="lab-card-header">
+                <Scale size={17} aria-hidden="true" />
+                <h3>{t('التوقّع مقابل النتيجة الفعلية', 'Prediction vs. Actual Result')}</h3>
               </div>
-            </details>
+
+              <div className="prediction-vs-actual">
+                <div className="compare-box prediction">
+                  <span className="compare-label">{t('توقّعك قبل الخلط', 'Your Prediction')}</span>
+                  <p>{hypothesis.trim() ? hypothesis : t('اكتب توقعك في خانة الفرضية على اليمين.', 'Write your prediction in the hypothesis box.')}</p>
+                </div>
+                <div className="compare-box actual">
+                  <span className="compare-label">{t('النتيجة المقاسة', 'Actual Measured')}</span>
+                  {measured && result ? (
+                    <>
+                      <p>
+                        <strong>pH = {ph.toFixed(2)}</strong> • {phClassLabel(phClass(ph), lang)}
+                      </p>
+                      <small>
+                        {result.excessMol === 0
+                          ? t('تساوت المولات (لا فائض)', 'Equal moles (no excess)')
+                          : result.excessMol > 0
+                            ? t(`فائض حمض: ${fmt(Math.abs(result.excessMol))} مول`, `Excess acid: ${fmt(Math.abs(result.excessMol))} mol`)
+                            : t(`فائض قاعدة: ${fmt(Math.abs(result.excessMol))} مول`, `Excess base: ${fmt(Math.abs(result.excessMol))} mol`)}
+                      </small>
+                    </>
+                  ) : (
+                    <p className="muted-line">{t('بانتظار الخلط وإدخال المسبار…', 'Waiting for mix & probe…')}</p>
+                  )}
+                </div>
+              </div>
+            </div>
           )}
-        </section>
-      )}
 
-      <div className="lab-learning">
-        <section className="lab-panel">
-          <h3>{t('دليل التجربة', 'Experiment Guide')}</h3>
-          <h4>{t('الهدف', 'Objective')}</h4>
-          <p>{data.goal[isAr ? 0 : 1]}</p>
-          <h4>{t('الأدوات والمواد', 'Tools & Materials')}</h4>
-          <p>{data.tools[isAr ? 0 : 1]}</p>
-          <h4>{t('خطوات التنفيذ', 'Procedure Steps')}</h4>
-          <ol>
-            {data.steps.map((s, idx) => (
-              <li key={idx}>{s[isAr ? 0 : 1]}</li>
-            ))}
-          </ol>
-          <h4>{t('السلامة', 'Safety')}</h4>
-          <p>
-            {t(
-              'ارتدِ نظارات واقية وقفازات في المختبر الحقيقي. لا تتذوق المحاليل، ولا تستخدم الماصة بالفم. عند التخفيف أضف الحمض إلى الماء ببطء. هذه محاكاة تعليمية وليست تعليمات لتجربة منزلية.',
-              'Wear safety goggles and gloves in a real lab. Never taste solutions or pipette by mouth. Always add acid slowly to water. This is an educational simulation, not a home-experiment recipe.',
-            )}
-          </p>
-        </section>
-
-        <section className="lab-panel lab-results">
-          <h3>{t('٢. النتائج والتفسير', '2. Results & Explanation')}</h3>
-          {measured ? (
+          {/* TITRATION: Interactive Curve + Equivalence Estimate Review + Live Table */}
+          {mode === 'titrate' && (
             <>
-              <p>
-                {t('المحلول', 'The solution is')} <strong>{phClassLabel(phClass(ph), lang)}</strong>:{' '}
-                {Math.abs(ph - 7) < 1e-8
-                  ? t('تساوت تراكيز الهيدرونيوم والهيدروكسيد.', 'Hydronium and hydroxide concentrations are equal.')
-                  : ph < 7
-                    ? t('تركيز أيونات الهيدرونيوم أكبر من تركيز أيونات الهيدروكسيد.', 'Hydronium ion concentration is greater than hydroxide ion concentration.')
-                    : t('تركيز أيونات الهيدروكسيد أكبر من تركيز أيونات الهيدرونيوم.', 'Hydroxide ion concentration is greater than hydronium ion concentration.')}
-              </p>
-              <dl>
-                <dt>{t('تركيز H₃O⁺ (مول/لتر)', '[H₃O⁺] (mol/L)')}</dt>
-                <dd dir="ltr">{(10 ** -ph).toExponential(4)}</dd>
-                <dt>{t('تركيز OH⁻ (مول/لتر)', '[OH⁻] (mol/L)')}</dt>
-                <dd dir="ltr">{(1e-14 / 10 ** -ph).toExponential(4)}</dd>
-              </dl>
-              {mode !== 'measure' && result && (
-                <>
-                  <p dir="ltr" className="chemical-equation">
-                    {saltEquation(config.acid, config.base)}
+              <div className="lab-panel chart-card">
+                <div className="lab-card-header">
+                  <LineChartIcon size={17} aria-hidden="true" />
+                  <h3>{t('منحنى المعايرة', 'Titration Curve')}</h3>
+                </div>
+                <div className="titration-chart" dir="ltr">
+                  <ResponsiveContainer width="100%" height={235}>
+                    <LineChart
+                      data={curve}
+                      margin={{ top: 14, right: 16, left: -12, bottom: 20 }}
+                      onClick={(state: { activePayload?: { payload?: { v: number; ph: number; reading?: number } }[] } | null) => {
+                        const pt = state?.activePayload?.[0]?.payload;
+                        if (pt) {
+                          setSelectedPoint({
+                            v: pt.v,
+                            ph: pt.reading ?? pt.ph,
+                            source: pt.reading !== undefined ? 'recorded' : 'curve',
+                          });
+                        }
+                      }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" stroke="#64748b38" />
+                      <XAxis
+                        dataKey="v"
+                        type="number"
+                        domain={[0, Math.min(50, Math.max(2, eq * 2, added + 2))]}
+                        allowDataOverflow
+                        tick={{ fontSize: 11 }}
+                        label={{ value: t('الحجم المضاف (مل)', 'Added (mL)'), position: 'bottom', offset: 2, fontSize: 11 }}
+                      />
+                      <YAxis domain={[0, 14]} tick={{ fontSize: 11 }} width={34} />
+                      <Tooltip
+                        labelFormatter={v => `${Number(v).toFixed(2)} ${t('مل', 'mL')}`}
+                        formatter={(value: number, name: string) => [
+                          value.toFixed(2),
+                          name === 'ph' ? t('منحنى المعايرة', 'Curve pH') : t('قراءة مسجلة', 'Recorded pH'),
+                        ]}
+                      />
+                      <Line type="linear" dataKey="ph" stroke="#0d9488" strokeWidth={2.4} dot={false} isAnimationActive={false} />
+                      {eqSubmitted && valid && eq <= 50 && (
+                        <ReferenceLine
+                          x={eq}
+                          stroke="#7c3aed"
+                          strokeWidth={2}
+                          strokeDasharray="4 4"
+                          label={{ value: t(`التكافؤ (${fmt(eq)})`, `Eq. (${fmt(eq)})`), fill: '#6d28d9', fontSize: 11 }}
+                        />
+                      )}
+                      {samples.length > 0 && (
+                        <Line
+                          data={samples}
+                          type="linear"
+                          dataKey="ph"
+                          name={t('قراءة مسجلة', 'Recorded Reading')}
+                          stroke="transparent"
+                          dot={(props: { cx?: number; cy?: number; payload?: { v: number; ph: number }; index?: number }) => {
+                            if (props.cx === undefined || props.cy === undefined || !props.payload) return <g key={props.index} />;
+                            const pt = props.payload;
+                            const isSel = selectedPoint && Math.abs(selectedPoint.v - pt.v) < 1e-6;
+                            return (
+                              <circle
+                                key={`dot-${pt.v}`}
+                                cx={props.cx}
+                                cy={props.cy}
+                                r={isSel ? 6 : 4.5}
+                                fill={isSel ? '#0284c7' : '#f97316'}
+                                stroke="#ffffff"
+                                strokeWidth={1.5}
+                                style={{ cursor: 'pointer' }}
+                                onClick={e => {
+                                  e.stopPropagation();
+                                  setSelectedPoint({ v: pt.v, ph: pt.ph, source: 'recorded' });
+                                }}
+                              />
+                            );
+                          }}
+                          isAnimationActive={false}
+                        />
+                      )}
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
+
+                {selectedPoint ? (
+                  <div className="chart-point-inspector" role="status">
+                    <strong>{t('النقطة المحددة على المنحنى:', 'Selected Curve Point:')}</strong>{' '}
+                    <span>
+                      {selectedPoint.v.toFixed(2)} {t('مل', 'mL')} • pH = {selectedPoint.ph.toFixed(2)}
+                    </span>
+                  </div>
+                ) : (
+                  <p className="lab-small">
+                    {t('انقر على أي نقطة على المنحنى لمعاينة الحجم وpH.', 'Click any point on the curve to inspect volume & pH.')}
                   </p>
-                  <dl>
-                    <dt>{t('مولات الحمض الابتدائية', 'Initial Acid Moles')}</dt>
-                    <dd>
-                      {fmt(result.acidMol)} {t('مول', 'mol')}
-                    </dd>
-                    <dt>{t('مولات القاعدة المضافة', 'Added Base Moles')}</dt>
-                    <dd>
-                      {fmt(result.baseMol)} {t('مول', 'mol')}
-                    </dd>
-                    <dt>{t('مولات كل متفاعل المستهلكة', 'Reacted Moles (each)')}</dt>
-                    <dd>
-                      {fmt(result.reactedMol)} {t('مول', 'mol')}
-                    </dd>
-                    <dt>{t('الفائض الستوكيومتري', 'Stoichiometric Excess')}</dt>
-                    <dd>
-                      {result.excessMol === 0
-                        ? t('لا فائض', 'No excess')
-                        : `${result.excessMol > 0 ? t('حمض', 'Acid') : t('قاعدة', 'Base')}: ${fmt(Math.abs(result.excessMol))} ${t('مول', 'mol')}`}
-                    </dd>
-                    <dt>{t('الحجم الكلي', 'Total Volume')}</dt>
-                    <dd>
-                      {fmt(result.volumeL)} {t('لتر', 'L')}
-                    </dd>
-                  </dl>
-                  <p>
-                    {t(
-                      'المعادلة الأيونية: H₃O⁺ + OH⁻ → 2H₂O. مولات الماء الناتجة تساوي مولات الحمض المتفاعلة.',
-                      'Net ionic equation: H₃O⁺ + OH⁻ → 2H₂O. Water moles formed equal reacted acid moles.',
-                    )}
+                )}
+
+                {/* Equivalence Volume Estimate & Reveal */}
+                <div className="eq-estimate-box">
+                  <label>
+                    {t('قدّر حجم نقطة التكافؤ من القفزة (مل)', 'Estimate Equivalence Volume from Jump (mL)')}
+                    <div className="eq-estimate-row">
+                      <input
+                        type="number"
+                        step="0.05"
+                        min="0.05"
+                        max="50"
+                        value={eqEstimate}
+                        onChange={e => {
+                          setEqEstimate(e.target.value);
+                          setEqSubmitted(false);
+                        }}
+                        placeholder={t('مثال: 25.0', 'e.g. 25.0')}
+                      />
+                      <button
+                        type="button"
+                        className="primary"
+                        disabled={!valid || !eqEstimate.trim()}
+                        onClick={() => setEqSubmitted(true)}
+                      >
+                        {t('تحقّق وراجع', 'Check & Review')}
+                      </button>
+                    </div>
+                  </label>
+
+                  {eqEval && eqEval.valid && (
+                    <p className={eqEval.accurate ? 'lab-success' : 'lab-error'} role="status">
+                      {eqEval.accurate
+                        ? t(
+                            `✓ تقدير دقيق! قدّرت ${fmt(eqEval.estimate)} مل والتكافؤ النظري ${fmt(eqEval.actualEq)} مل — ظهر خط التكافؤ على المنحنى.`,
+                            `✓ Accurate estimate (${fmt(eqEval.estimate)} mL vs ${fmt(eqEval.actualEq)} mL). Equivalence line revealed on curve.`,
+                          )
+                        : t(
+                            `تقديرك ${fmt(eqEval.estimate)} مل، والتكافؤ النظري ${fmt(eqEval.actualEq)} مل (من C₁V₁ = C₂V₂). راجع خط التكافؤ الظاهر على المنحنى.`,
+                            `Your estimate: ${fmt(eqEval.estimate)} mL; theoretical: ${fmt(eqEval.actualEq)} mL (C₁V₁ = C₂V₂). Review line on curve.`,
+                          )}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {/* Readings Table */}
+              <div className="lab-panel table-card">
+                <div className="lab-card-header">
+                  <h3>{t(`جدول القراءات (${samples.length})`, `Readings Table (${samples.length})`)}</h3>
+                </div>
+                {samples.length > 0 ? (
+                  <div className="reading-table">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>{t('رقم', '#')}</th>
+                          <th>{t('الحجم المضاف (مل)', 'Added (mL)')}</th>
+                          <th>pH</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {samples.map((s, i) => {
+                          const activeRow = selectedPoint && Math.abs(selectedPoint.v - s.v) < 1e-6;
+                          return (
+                            <tr
+                              key={`${s.v}-${i}`}
+                              className={activeRow ? 'active-row' : ''}
+                              onClick={() => setSelectedPoint({ v: s.v, ph: s.ph, source: 'recorded' })}
+                            >
+                              <td>{i + 1}</td>
+                              <td>{s.v.toFixed(2)}</td>
+                              <td>{s.ph.toFixed(2)}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <p className="lab-small">
+                    {t('أدخل المسبار وأضف قطرات لتسجيل قراءاتك هنا فوراً.', 'Insert the probe and add drops to populate live readings here.')}
                   </p>
-                </>
-              )}
+                )}
+              </div>
             </>
-          ) : (
-            <p>
-              {t(
-                'نفّذ التجربة وأدخل المسبار لعرض النتائج والتفسير. لن تُعرض قراءة مفترضة قبل التنفيذ.',
-                'Run the experiment and insert the probe to view results and explanations.',
-              )}
-            </p>
           )}
-        </section>
+
+          {/* Ionic & Stoichiometric Scientific Details (All modes) */}
+          <div className="lab-panel lab-results">
+            <h3>{t('التحليل العلمي والأيوني', 'Scientific & Ionic Analysis')}</h3>
+            {measured ? (
+              <>
+                <p>
+                  {t('المحلول', 'Solution is')} <strong>{phClassLabel(phClass(ph), lang)}</strong>:{' '}
+                  {Math.abs(ph - 7) < 1e-8
+                    ? t('تساوت تراكيز الهيدرونيوم والهيدروكسيد.', 'Hydronium and hydroxide concentrations are equal.')
+                    : ph < 7
+                      ? t('تركيز أيونات الهيدرونيوم أكبر من الهيدروكسيد.', '[H₃O⁺] is greater than [OH⁻].')
+                      : t('تركيز أيونات الهيدروكسيد أكبر من الهيدرونيوم.', '[OH⁻] is greater than [H₃O⁺].')}
+                </p>
+                <dl>
+                  <dt>{t('تركيز H₃O⁺', '[H₃O⁺] (M)')}</dt>
+                  <dd dir="ltr">{(10 ** -ph).toExponential(3)}</dd>
+                  <dt>{t('تركيز OH⁻', '[OH⁻] (M)')}</dt>
+                  <dd dir="ltr">{(1e-14 / 10 ** -ph).toExponential(3)}</dd>
+                </dl>
+                {mode !== 'measure' && result && (
+                  <>
+                    <p dir="ltr" className="chemical-equation">
+                      {saltEquation(config.acid, config.base)}
+                    </p>
+                    <dl>
+                      <dt>{t('مولات الحمض', 'Acid Moles')}</dt>
+                      <dd>{fmt(result.acidMol)} {t('مول', 'mol')}</dd>
+                      <dt>{t('مولات القاعدة', 'Base Moles')}</dt>
+                      <dd>{fmt(result.baseMol)} {t('مول', 'mol')}</dd>
+                      <dt>{t('المستهلكة', 'Reacted')}</dt>
+                      <dd>{fmt(result.reactedMol)} {t('مول', 'mol')}</dd>
+                      <dt>{t('الفائض', 'Excess')}</dt>
+                      <dd>
+                        {result.excessMol === 0
+                          ? t('لا فائض', 'None')
+                          : `${result.excessMol > 0 ? t('حمض', 'Acid') : t('قاعدة', 'Base')}: ${fmt(Math.abs(result.excessMol))}`}
+                      </dd>
+                    </dl>
+                  </>
+                )}
+              </>
+            ) : (
+              <p className="lab-small">
+                {t('نفّذ التجربة وأدخل المسبار لعرض التراكيز وتحليل المولات.', 'Run the experiment and insert the probe to display ion and mole data.')}
+              </p>
+            )}
+          </div>
+        </aside>
       </div>
 
+      {/* Notebook & Assessment Section (Preserved completely) */}
       <section className="lab-panel lab-notebook">
-        <h3>{t('٣. دفتر الطالب والتقويم', '3. Student Notebook & Assessment')}</h3>
+        <h3>{t('دفتر الطالب والتقويم', 'Student Notebook & Assessment')}</h3>
         <div className="notebook-fields">
           <label>
-            {t('الفرضية (٨ أحرف على الأقل)', 'Hypothesis (at least 8 chars)')}
+            {t('الفرضية / التوقّع (٨ أحرف على الأقل)', 'Hypothesis (at least 8 chars)')}
             <textarea
               value={hypothesis}
               onChange={e => setHypothesis(e.target.value)}
@@ -1068,11 +1370,17 @@ export default function AdvancedLab({
             />
           </label>
           <label>
-            {t('الاستنتاج (٨ أحرف على الأقل)', 'Conclusion (at least 8 chars)')}
+            {mode === 'neutral'
+              ? t('الاستنتاج والتعليل بالفائض (٨ أحرف على الأقل)', 'Conclusion & Excess Justification (at least 8 chars)')
+              : t('الاستنتاج (٨ أحرف على الأقل)', 'Conclusion (at least 8 chars)')}
             <textarea
               value={conclusion}
               onChange={e => setConclusion(e.target.value)}
-              placeholder={t('تدعم النتائج فرضيتي أو تخالفها لأن…', 'The results support or refute my hypothesis because…')}
+              placeholder={
+                mode === 'neutral'
+                  ? t('تدعم النتائج توقعي أو تخالفه بناءً على الفائض المولي لأن…', 'Results match or differ from my prediction based on excess moles because…')
+                  : t('تدعم النتائج فرضيتي أو تخالفها لأن…', 'The results support or refute my hypothesis because…')
+              }
             />
           </label>
         </div>
@@ -1106,7 +1414,7 @@ export default function AdvancedLab({
 
         <p className="lab-small">
           {t(
-            `لإكمال التجربة: نفّذ القياس، وأجب إجابة صحيحة، واكتب الفرضية والملاحظات والاستنتاج (٨ أحرف لكل منها)${mode === 'titrate' ? '، واعبر نقطة التكافؤ' : ''}. تُحفظ الكتابة تلقائياً؛ لا يُقيّم النص آلياً.`,
+            `لإكمال التجربة: نفّذ القياس، وأجب إجابة صحيحة، واكتب الفرضية والملاحظات والاستنتاج (٨ أحرف لكل منها)${mode === 'titrate' ? '، واعبر نقطة التكافؤ' : ''}.`,
             `To complete: run the measurement, answer correctly, complete hypothesis, observations & conclusion (8+ chars each)${mode === 'titrate' ? ', and cross equivalence' : ''}.`,
           )}
         </p>
@@ -1136,18 +1444,18 @@ export default function AdvancedLab({
             </button>
             <p>
               ✦ {t('الشارة:', 'Badge:')} {data.badge[isAr ? 0 : 1]} •{' '}
-              {t('آخر نتيجة محفوظة:', 'Last saved pH:')} {store.results[mode]!.ph.toFixed(4)} •{' '}
+              {t('آخر نتيجة محفوظة:', 'Last saved pH:')} {store.results[mode]!.ph.toFixed(2)} •{' '}
               {new Date(store.results[mode]!.date).toLocaleString(isAr ? 'ar' : 'en-US', { timeZone: 'Asia/Dubai' })}
             </p>
           </div>
         )}
 
         {pathwayNext && (justSaved || Boolean(store.results[mode])) && (
-          <div className="lab-success" style={{ marginTop: 12 }}>
-            <p style={{ margin: '0 0 10px', fontWeight: 800 }}>
+          <div className="lab-success pathway-next-box">
+            <p className="pathway-next-title">
               {t(`الخطوة التالية في مسار «${pathwayNext.lessonTitle}» جاهزة:`, `Next step ready for "${pathwayNext.lessonTitle}":`)}
             </p>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+            <div className="pathway-next-actions">
               <button type="button" className="primary" onClick={pathwayNext.onNextStep}>
                 {pathwayNext.nextStepIcon === 'game' ? (
                   <Gamepad2 size={16} aria-hidden="true" />
@@ -1169,14 +1477,8 @@ export default function AdvancedLab({
         <summary>{t('الافتراضات والحدود العلمية والمعادلات', 'Assumptions, Scope & Equations')}</summary>
         <p>
           {t(
-            'محاليل مائية مثالية عند 25°م. الحموض HCl وHNO₃ والقواعد NaOH وKOH قوية أحادية التكافؤ ومتأينة كلياً. نفترض جمع الأحجام وعدم تغير الحرارة.',
-            'Ideal aqueous solutions at 25°C. HCl, HNO₃, NaOH, and KOH are strong monoprotic electrolytes with complete dissociation and additive volumes.',
-          )}
-        </p>
-        <p>
-          {t(
-            'نحسب n = C × V (باللتر)، والمولات المتفاعلة = الأصغر من مولات الحمض والقاعدة. نحل [H₃O⁺] − Kᵥ/[H₃O⁺] = d مع Kᵥ = 10⁻¹⁴، ثم pH = −log₁₀[H₃O⁺].',
-            'We compute n = C × V (in L), reacted moles = min(acid, base), and solve [H₃O⁺] − Kw/[H₃O⁺] = d with Kw = 10⁻¹⁴, then pH = −log₁₀[H₃O⁺].',
+            'محاليل مائية مثالية عند 25°م. الحموض HCl وHNO₃ والقواعد NaOH وKOH قوية أحادية التكافؤ ومتأينة كلياً. القراءات المعروضة محسوبة فورياً من معادلات الاتزان وحفظ المولات.',
+            'Ideal aqueous solutions at 25°C. HCl, HNO₃, NaOH, and KOH are strong monoprotic electrolytes with complete dissociation.',
           )}
         </p>
       </details>
@@ -1202,7 +1504,7 @@ export default function AdvancedLab({
           {t('الاستنتاج:', 'Conclusion:')} {conclusion}
         </p>
         <p>
-          {t('النتيجة:', 'Result:')} pH = {measured ? ph.toFixed(4) : t('لم يُقَس', 'Not measured')} •{' '}
+          {t('النتيجة:', 'Result:')} pH = {measured ? ph.toFixed(2) : t('لم يُقَس', 'Not measured')} •{' '}
           {measured ? phClassLabel(phClass(ph), lang) : ''}
         </p>
       </section>

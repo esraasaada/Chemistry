@@ -619,6 +619,7 @@ interface LessonBookReaderProps {
   onNavigateAction: (target: LessonActionTarget) => void;
   onStartPathway: (lessonIndex: number) => void;
   onBackToCatalog: () => void;
+  onLessonActivity?: () => void;
 }
 
 export function LessonBookReader({
@@ -635,6 +636,7 @@ export function LessonBookReader({
   onNavigateAction,
   onStartPathway,
   onBackToCatalog,
+  onLessonActivity,
 }: LessonBookReaderProps) {
   const book = LESSON_BOOKS[lessonIndex] ?? LESSON_BOOKS[0];
   const [pageIdx, setPageIdx] = useState<number>(() => loadSavedLessonPages()[book.index] ?? 0);
@@ -644,12 +646,15 @@ export function LessonBookReader({
   useEffect(() => {
     const saved = loadSavedLessonPages()[book.index] ?? 0;
     setPageIdx(saved);
+    saveLessonPage(book.index, saved);
+    onLessonActivity?.();
   }, [book.index]);
 
   function goToPage(nextPage: number) {
     const clamped = Math.max(0, Math.min(book.pages.length - 1, nextPage));
     setPageIdx(clamped);
     saveLessonPage(book.index, clamped);
+    onLessonActivity?.();
   }
 
   const isLessonAudioActive =
