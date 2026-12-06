@@ -236,6 +236,30 @@ main{max-width:1240px;margin:auto;padding:30px 20px;min-height:78vh}
   color:#eaf6ff;
   border-inline-start-color:#6df3d6;
 }
+.hero-welcome-audio{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  flex-wrap:wrap;
+  margin:0 0 16px;
+}
+.hero-listen-btn{
+  background:#ecfdf5;
+  color:#0f766e;
+  border:1px solid #5eead4;
+  font-size:14px;
+  padding:8px 16px;
+}
+.hero-listen-btn:hover,.hero-listen-btn.active{
+  background:#0d9488;
+  color:#ffffff;
+  border-color:#0d9488;
+}
+.dark .hero-listen-btn{
+  background:#143449;
+  color:#8af1e6;
+  border-color:#2dd4bf;
+}
 .hero-subtitle{font-size:clamp(18px,2.2vw,25px);margin:0 0 12px;color:#0369a1;font-weight:700}
 .dark .hero-subtitle{color:#e4e7ff}
 .hero-description{font-size:15px;line-height:1.9;color:#335370;margin:0 0 14px}

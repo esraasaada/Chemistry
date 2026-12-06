@@ -60,6 +60,7 @@ function App() {
   const lessonAudio = useTutorVoice(appLang, true, profile.preferences.rate);
   const [lessonStageReading, setLessonStageReading] = useState(-1);
   const [lessonVoiceTried, setLessonVoiceTried] = useState(false);
+  const [welcomeVoiceTried, setWelcomeVoiceTried] = useState(false);
   const [reportTick, setReportTick] = useState(0);
 
   function openTutor(mode: TutorLink["mode"]) {
@@ -99,6 +100,7 @@ function App() {
     setLessonStageReading(-1);
     setLessonVoiceTried(false);
     if (lessonAudio.activeId?.startsWith("lesson-")) stopAllSpeech();
+    if (page !== "الرئيسية" && lessonAudio.activeId === "welcome-ar") stopAllSpeech();
   }, [li, page, appLang]);
 
   const stageNames = ["التهيئة والإثارة", "الاستكشاف", "التفسير", "التوسع", "التقويم"];
@@ -120,6 +122,19 @@ function App() {
       .map((stageTitle, idx) => (idx === 0 ? `${lessons[li][0]}. ${stageTitle}: ${stageTexts[idx]}` : `${stageTitle}: ${stageTexts[idx]}`))
       .join(" ");
     lessonAudio.playClip(lessonSpeechId, fullText, () => setLessonStageReading(-1), lessonSpeechId);
+  }
+
+  const welcomeBase = (import.meta.env.BASE_URL || "/").replace(/\/?$/, "/");
+  const welcomeAudioUrl = `${welcomeBase}welcome-ar.mp3`;
+  const welcomeText =
+    "أهلًا بكم يا أبطال الكيمياء! في «عالم الحموض والقواعد»، ستجرّبون بأنفسكم وتكتشفون كيف تساعدنا الكيمياء على فهم ما يحدث حولنا.";
+  const isWelcomeAudioActive =
+    lessonAudio.activeId === "welcome-ar" &&
+    (lessonAudio.status === "speaking" || lessonAudio.status === "paused" || lessonAudio.status === "loading");
+
+  function playWelcomeAudio() {
+    setWelcomeVoiceTried(true);
+    lessonAudio.playFile(welcomeAudioUrl, welcomeText, "welcome-ar");
   }
 
   const ph =
@@ -218,6 +233,39 @@ function App() {
                   <p className="hero-welcome-banner">
                     أهلًا بكم يا أبطال الكيمياء! في «عالم الحموض والقواعد»، ستجرّبون بأنفسكم وتكتشفون كيف تساعدنا الكيمياء على فهم ما يحدث حولنا.
                   </p>
+                  <div className="hero-welcome-audio">
+                    {!isWelcomeAudioActive ? (
+                      <button type="button" className="audio-btn hero-listen-btn" onClick={playWelcomeAudio}>
+                        <Volume2 size={18} aria-hidden="true" />
+                        استمع للترحيب
+                      </button>
+                    ) : (
+                      <>
+                        <button type="button" className="audio-btn hero-listen-btn active" onClick={lessonAudio.pause}>
+                          {lessonAudio.status === "paused" ? (
+                            <>
+                              <Play size={16} aria-hidden="true" /> استئناف
+                            </>
+                          ) : (
+                            <>
+                              <Pause size={16} aria-hidden="true" /> إيقاف مؤقت
+                            </>
+                          )}
+                        </button>
+                        <button type="button" className="audio-btn" onClick={lessonAudio.stop}>
+                          <Square size={15} aria-hidden="true" /> إيقاف
+                        </button>
+                        <button type="button" className="audio-btn" onClick={playWelcomeAudio}>
+                          <RotateCcw size={15} aria-hidden="true" /> إعادة
+                        </button>
+                      </>
+                    )}
+                    {welcomeVoiceTried && lessonAudio.source !== "mp3" && lessonAudio.voiceNotice && (
+                      <span className="voice-notice-inline" role="status">
+                        {lessonAudio.voiceNotice}
+                      </span>
+                    )}
+                  </div>
                   <p className="hero-subtitle">رحلة تفاعلية في الكيمياء</p>
                   <p className="hero-description">
                     من أول سؤال إلى لحظة الاكتشاف،

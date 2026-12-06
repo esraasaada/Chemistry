@@ -173,7 +173,7 @@ let startWatchdogTimer: number | undefined;
 let pausedNextCallback: (() => void) | null = null;
 let currentHighlight: ((index: number) => void) | undefined;
 let lastAction:
-  | { kind: 'clip'; clipId: string; lang: Lang; rate: number; id?: string; fallbackText?: string; done?: () => void }
+  | { kind: 'clip'; clipId: string; lang: Lang; rate: number; id?: string; url?: string; playbackRate?: number; fallbackText?: string; done?: () => void }
   | { kind: 'text'; parts: string[]; lang: Lang; rate: number; id?: string; done?: () => void; highlight?: (index: number) => void }
   | null = null;
 const listeners = new Set<() => void>();
@@ -533,7 +533,7 @@ export function playAudioClip(
   clipId: string,
   lang: Lang,
   rate: number,
-  options?: { id?: string; fallbackText?: string; done?: () => void },
+  options?: { id?: string; url?: string; playbackRate?: number; fallbackText?: string; done?: () => void },
 ) {
   speechGeneration++;
   clearTimers();
@@ -547,8 +547,19 @@ export function playAudioClip(
   const token = speechGeneration;
   const activeId = options?.id || clipId;
   const text = options?.fallbackText || getAudioClipText(clipId, lang);
-  const url = getAudioClipUrl(clipId, lang);
-  lastAction = { kind: 'clip', clipId, lang, rate, id: activeId, fallbackText: text, done: options?.done };
+  const url = options?.url || getAudioClipUrl(clipId, lang);
+  const audioRate = options?.playbackRate ?? rate;
+  lastAction = {
+    kind: 'clip',
+    clipId,
+    lang,
+    rate,
+    id: activeId,
+    url: options?.url,
+    playbackRate: options?.playbackRate,
+    fallbackText: text,
+    done: options?.done,
+  };
 
   if (typeof Audio === 'undefined') {
     runSpeechSynthesis(text ? [text] : [], lang, rate, options?.done, undefined, activeId);
@@ -557,7 +568,7 @@ export function playAudioClip(
 
   const audio = new Audio();
   audio.preload = 'auto';
-  audio.playbackRate = Math.min(1.5, Math.max(0.6, rate || 0.9));
+  audio.playbackRate = Math.min(1.5, Math.max(0.6, audioRate || 1));
   activeAudioEl = audio;
 
   setShared({
@@ -732,6 +743,11 @@ export function useTutorVoice(lang: Lang, enabled: boolean, rate: number) {
     playAudioClip(clipId, lang, rate, { fallbackText, done, id });
   }
 
+  function playFile(url: string, fallbackText?: string, id = 'audio-file', done?: () => void) {
+    stopMic();
+    playAudioClip(id, lang, rate, { url, playbackRate: 1, fallbackText, done, id });
+  }
+
   function listen(receive: (transcript: string) => void) {
     if (!Recognition) return;
     const alreadyListening = microphone.current !== null;
@@ -784,6 +800,7 @@ export function useTutorVoice(lang: Lang, enabled: boolean, rate: number) {
   return {
     speak,
     playClip,
+    playFile,
     listen,
     stop,
     pause,
@@ -805,6 +822,8 @@ export function useTutorVoice(lang: Lang, enabled: boolean, rate: number) {
       if (lastAction.kind === 'clip') {
         playAudioClip(lastAction.clipId, lastAction.lang, lastAction.rate, {
           id: lastAction.id,
+          url: lastAction.url,
+          playbackRate: lastAction.playbackRate,
           fallbackText: lastAction.fallbackText,
           done: lastAction.done,
         });
