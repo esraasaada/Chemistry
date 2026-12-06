@@ -6,6 +6,7 @@ import { Certificate } from "./Certificate";
 import { TeacherDashboard } from "./TeacherDashboard";
 import { AnimatedBackdrop } from "./AnimatedBackdrop";
 import { LabCharacter } from "./LabCharacters";
+import { GamesCatalog, ActiveGameView } from "./GamesHub";
 import { buildCurrentStudentRecord, downloadStudentReportJson, touchLastActivity } from "./studentReport";
 import { getLessonAudioText, getLessonAudioUrl } from "./audioManifest";
 import { useTutorVoice, stopAllSpeech } from "./tutorVoice";
@@ -86,7 +87,6 @@ function App() {
   const [score, H] = useState(Number(localStorage.getItem("score") || 0));
   const [game, G] = useState(0);
   const [points, J] = useState(Number(localStorage.getItem("points") || 0));
-  const [gameMsg, setGameMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
     localStorage.setItem("student", name);
@@ -102,6 +102,7 @@ function App() {
     setLessonVoiceTried(false);
     if (lessonAudio.activeId?.startsWith("lesson-")) stopAllSpeech();
     if (page !== "الرئيسية" && lessonAudio.activeId === "welcome-ar") stopAllSpeech();
+    if (page !== "لعبة" && lessonAudio.activeId?.startsWith("game-")) stopAllSpeech();
   }, [li, page, appLang]);
 
   const stageNames = ["التهيئة والإثارة", "الاستكشاف", "التفسير", "التوسع", "التقويم"];
@@ -615,58 +616,27 @@ function App() {
         )}
 
         {page === "الألعاب" && (
-          <>
-            <h1>🎮 تحديات عالم الكيمياء</h1>
-            <div className="cards">
-              {["تحدي الرقم الهيدروجيني", "تصنيف المحاليل", "مطابقة المفاهيم", "معادلات التعادل", "غرفة الهروب", "تحدي المختبر"].map((x, i) => (
-                <article
-                  key={x}
-                  onClick={() => {
-                    G(i);
-                    setGameMsg(null);
-                    P("لعبة");
-                  }}
-                >
-                  <span>🏆</span>
-                  <h3>{x}</h3>
-                  <p>ابدأ التحدي</p>
-                </article>
-              ))}
-            </div>
-          </>
+          <GamesCatalog
+            totalPoints={points}
+            onOpenGame={idx => {
+              G(idx);
+              P("لعبة");
+            }}
+          />
         )}
 
         {page === "لعبة" && (
-          <>
-            <h1>{["تحدي الرقم الهيدروجيني", "تصنيف المحاليل", "مطابقة المفاهيم", "معادلات التعادل", "غرفة الهروب", "تحدي المختبر"][game]}</h1>
-            <p>اختر الإجابة الصحيحة لتحصل على 10 نقاط.</p>
-            <h2>{qs[game % qs.length][0]}</h2>
-            {qs[game % qs.length].slice(1).map((x, i) => (
-              <button
-                key={x}
-                className="choice"
-                onClick={() => {
-                  if (i === 0) {
-                    J(points + 10);
-                    touchLastActivity(false);
-                    setReportTick(t => t + 1);
-                    setGameMsg({ ok: true, text: "أحسنت! إجابة صحيحة (+10 نقاط)." });
-                  } else {
-                    setGameMsg({ ok: false, text: "فكّر مرة أخرى في خصائص الحموض والقواعد وجرّب خياراً آخر." });
-                  }
-                }}
-              >
-                {x}
-              </button>
-            ))}
-            {gameMsg && (
-              <p role="status" className={gameMsg.ok ? "game-msg ok" : "game-msg retry"}>
-                {gameMsg.text}
-              </p>
-            )}
-            <p>مجموع نقاطك: {points}</p>
-            <button onClick={() => P("الألعاب")}>العودة للألعاب</button>
-          </>
+          <ActiveGameView
+            gameIndex={game}
+            totalPoints={points}
+            motionEnabled={motion}
+            onAddPoints={delta => {
+              J(prev => prev + delta);
+              touchLastActivity(false);
+              setReportTick(t => t + 1);
+            }}
+            onBack={() => P("الألعاب")}
+          />
         )}
 
         {page === "الاختبارات" && (
