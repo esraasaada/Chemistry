@@ -4,8 +4,9 @@ import type { LabSnapshot } from "./tutorLab";
 import AdvancedLab, { LabProgress, type LabMode } from "./AdvancedLab";
 import { LAB_COVERS, getLabCoverUrl } from "./labCovers";
 import { buildAppHash, parseAppHash, type LabPageView } from "./navigationHash";
-import { Certificate } from "./Certificate";
-import { TeacherDashboard } from "./TeacherDashboard";
+import { LmsAuthModal, type AuthModalIntent } from "./LmsAuthModal";
+import { StudentLmsDashboard } from "./StudentLmsDashboard";
+import { TeacherLmsDashboard } from "./TeacherLmsDashboard";
 import { AnimatedBackdrop } from "./AnimatedBackdrop";
 import { HomeView } from "./HomeView";
 import { GamesCatalog, ActiveGameView } from "./GamesHub";
@@ -20,16 +21,24 @@ import {
   markPathwayStepDone,
   saveLessonPage,
 } from "./lessonsData";
+import {
+  getActiveUser,
+  readLmsStore,
+  subscribeLmsSync,
+  teacherNeedsPasscodeClaim,
+} from "./lmsStore";
+import type { LmsStoreState } from "./lmsTypes";
 import { calculateQuizPercentage } from "./quizData";
-import { buildCurrentStudentRecord, downloadStudentReportJson, touchLastActivity } from "./studentReport";
+import { buildCurrentStudentRecord, touchLastActivity } from "./studentReport";
 import { getLessonAudioText, getLessonAudioUrl } from "./audioManifest";
 import { useTutorVoice, stopAllSpeech } from "./tutorVoice";
-import { Download, Sparkles } from "lucide-react";
+import { Lock, ShieldCheck, Sparkles } from "lucide-react";
 import React, { useState, useEffect, useMemo } from "react";
 import { createRoot } from "react-dom/client";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { solutions, phStrong, mixStrong, indicatorColor, equivalenceMl } from "./chemistry";
 import "./style.css";
+import "./lms.css";
 
 function initialMotionPref(): boolean {
   const saved = localStorage.getItem("motion");
@@ -105,6 +114,26 @@ function App() {
   const [activePathway, setActivePathway] = useState<{ lessonIndex: number; stepIdx: number } | null>(
     initialRoute?.activePathway ?? null,
   );
+
+  const [lmsStore, setLmsStore] = useState<LmsStoreState>(() => readLmsStore());
+  const [authModalIntent, setAuthModalIntent] = useState<AuthModalIntent | null>(null);
+  const activeUser = useMemo(() => getActiveUser(lmsStore), [lmsStore]);
+
+  useEffect(() => {
+    const unsubscribe = subscribeLmsSync(next => setLmsStore(next));
+    const handleOnline = () => setLmsStore(readLmsStore());
+    window.addEventListener("online", handleOnline);
+    return () => {
+      unsubscribe();
+      window.removeEventListener("online", handleOnline);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (activeUser?.role === "student" && activeUser.fullName && activeUser.fullName !== name) {
+      N(activeUser.fullName);
+    }
+  }, [activeUser?.id]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -754,107 +783,99 @@ function App() {
         )}
 
         {page === "لوحتي" && (
-          <>
-            <div className="dashboard-head">
-              <h1>لوحة الطالب: {(profile.preferences.useName && name) || "زائر"}</h1>
-              <button
-                type="button"
-                className="export-json-btn"
-                onClick={() => downloadStudentReportJson(currentRecord)}
-              >
-                <Download size={16} aria-hidden="true" />
-                تصدير تقرير التقدم (JSON) للمعلمة
-              </button>
-            </div>
-            <TutorProgress progress={profile.progress} />
-            <LabProgress lang={appLang} />
-            {(() => {
-              const savedLabs = readSavedLabResults();
-              const entries = LAB_COVERS.filter(c => savedLabs[c.mode]).map(c => ({
-                cover: c,
-                entry: savedLabs[c.mode]!,
-              }));
-              if (entries.length === 0) return null;
-              return (
-                <section className="dashboard-saved-labs" aria-label="التقارير المخبرية المحفوظة">
-                  <h3>التجارب المخبرية المحفوظة</h3>
-                  <div className="dashboard-labs-grid">
-                    {entries.map(({ cover, entry }) => (
-                      <article key={cover.mode} className="dashboard-lab-card">
-                        <div className="dashboard-lab-head">
-                          <strong>{cover.titleAr}</strong>
-                          <span className="lab-badge">✦ {cover.badgeAr}</span>
-                        </div>
-                        <p>
-                          pH = {entry.ph.toFixed(2)} • {entry.classification}
-                          {cover.mode === "titrate" ? ` • المضاف: ${entry.added.toFixed(2)} مل` : ""}
-                        </p>
-                        <small>{new Date(entry.date).toLocaleString("ar", { timeZone: "Asia/Dubai" })}</small>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setActivePathway(null);
-                            B(cover.labIndex);
-                            T(0);
-                            setLabView("workspace");
-                            P("المختبر");
-                          }}
-                        >
-                          افتح التجربة
-                        </button>
-                      </article>
-                    ))}
-                  </div>
-                </section>
-              );
-            })()}
-            <div className="cards">
-              <article>
-                <h2>{Math.round((done.length / 8) * 100)}%</h2>إنجاز الدروس
-              </article>
-              <article>
-                <h2>{score}%</h2>آخر اختبار
-              </article>
-              <article>
-                <h2>{points}</h2>نقاط الألعاب
-              </article>
-            </div>
-
-            <Certificate
-              studentName={name}
-              onUpdateName={N}
-              lang={appLang}
-              onLangChange={setAppLang}
-              record={currentRecord}
-              lessonTitles={LESSON_BOOKS.map(b => b.title)}
-            />
-          </>
+          <StudentLmsDashboard
+            store={lmsStore}
+            activeUser={activeUser}
+            studentName={name}
+            onUpdateStudentName={N}
+            lang={appLang}
+            onLangChange={setAppLang}
+            currentRecord={currentRecord}
+            done={done}
+            quizScore={score}
+            quizAnswers={answers}
+            gamePoints={points}
+            tutorProgress={profile.progress}
+            savedLabs={readSavedLabResults()}
+            onStoreChange={setLmsStore}
+            onOpenAuthModal={intent => setAuthModalIntent(intent)}
+            onOpenLesson={(lessonIdx, pageIdx) => {
+              const targetPageIdx = pageIdx ?? (loadSavedLessonPages()[lessonIdx] ?? 0);
+              saveLessonPage(lessonIdx, targetPageIdx);
+              setActivePathway(null);
+              L(lessonIdx);
+              P("درس");
+            }}
+            onOpenLab={labIndex => {
+              setActivePathway(null);
+              B(labIndex);
+              T(0);
+              setLabView("workspace");
+              P("المختبر");
+            }}
+            onOpenQuizSection={() => navigateSection("الاختبارات")}
+            onOpenGames={() => navigateSection("الألعاب")}
+            onAskTutor={() => openTutor("lesson")}
+          />
         )}
 
         {page === "المعلم" && (
-          <>
-            <h1>ركن المعلم</h1>
-            <div className="teacher-pedagogy-cards">
-              <article>
-                <h3>استراتيجيات الدروس</h3>
-                <p>التهيئة، الاستكشاف، التفسير، التوسع، التقويم.</p>
-              </article>
-              <article>
-                <h3>التمايز</h3>
-                <p>المستوى الأول تصنيف بصري؛ المستوى الثاني تفسير النتائج؛ المستوى الثالث تصميم تجربة وتبرير الاستنتاج.</p>
-              </article>
-              <article>
-                <h3>معايير المختبر</h3>
-                <p>سلامة الإجراءات، ضبط المتغيرات، دقة الحساب، تفسير النتائج.</p>
-              </article>
-            </div>
-
-            <TeacherDashboard currentRecord={currentRecord} lang={appLang} onLangChange={setAppLang} />
-          </>
+          activeUser?.role === "teacher" ? (
+            <TeacherLmsDashboard
+              store={lmsStore}
+              teacher={activeUser}
+              currentDeviceRecord={currentRecord}
+              lang={appLang}
+              onLangChange={setAppLang}
+              onStoreChange={setLmsStore}
+            />
+          ) : (
+            <section className="lms-empty-state" dir={appLang === "ar" ? "rtl" : "ltr"} aria-label="بوابة المعلم المحمية">
+              <div className="lms-auth-icon">
+                <Lock size={22} />
+              </div>
+              <h2>
+                {activeUser?.role === "student"
+                  ? "لوحة المعلم مخصصة لحساب المعلم عمر فرج الله فقط"
+                  : teacherNeedsPasscodeClaim(lmsStore)
+                    ? "تفعيل بوابة المعلم عمر فرج الله"
+                    : "تسجيل دخول المعلم عمر فرج الله"}
+              </h2>
+              <p className="lms-muted-text">
+                {activeUser?.role === "student"
+                  ? "أنت مسجّل الدخول حالياً بحساب طالب، ولا يمكن لحساب الطالب استعراض سجلات الصف أو تعديل الدرجات."
+                  : "للوصول إلى إدارة الصفوف والواجبات والاختبارات وسجل الدرجات وتحليلات الذكاء الاصطناعي، يرجى المصادقة كمعلم."}
+              </p>
+              <button
+                type="button"
+                className="lms-btn-primary"
+                onClick={() => setAuthModalIntent("teacher")}
+              >
+                <ShieldCheck size={16} />
+                {teacherNeedsPasscodeClaim(lmsStore) ? "تفعيل حساب المعلم لأول مرة" : "دخول المعلم"}
+              </button>
+            </section>
+          )
         )}
       </main>
 
       <footer>عالم الحموض والقواعد • إعداد المعلم: عمر فرج الله • منصة تعليمية تفاعلية</footer>
+
+      <LmsAuthModal
+        open={authModalIntent !== null}
+        intent={authModalIntent || "student"}
+        lang={appLang}
+        store={lmsStore}
+        activeUser={activeUser}
+        onClose={() => setAuthModalIntent(null)}
+        onSuccess={(nextStore, user) => {
+          setLmsStore(nextStore);
+          if (user.role === "student") {
+            N(user.fullName);
+          }
+          setAuthModalIntent(null);
+        }}
+      />
 
       <Tutor
         name={name}

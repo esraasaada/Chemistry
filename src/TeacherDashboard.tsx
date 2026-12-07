@@ -106,7 +106,7 @@ export function TeacherDashboard({ currentRecord, lang, onLangChange }: Props) {
         <strong>{isAr ? 'آلية جمع التقارير على GitHub Pages:' : 'How reports are collected on GitHub Pages:'}</strong>
         <p>
           {isAr
-            ? 'لأن المنصة تعمل كصفحة ثابتة دون خادم مركزي، يظهر تقدم الطالب على هذا الجهاز تلقائياً، ويمكن للمعلمة استيراد ملفات التقارير (JSON) التي يصدّرها الطلبة من تبويب «لوحتي» لعرضهم وتصدير ملف CSV واحد متكامل.'
+            ? 'لأن المنصة تعمل كصفحة ثابتة دون خادم مركزي، يظهر تقدم الطالب على هذا الجهاز تلقائياً، ويمكن للمعلم استيراد ملفات التقارير (JSON) التي يصدّرها الطلبة من تبويب «لوحتي» لعرضهم وتصدير ملف CSV واحد متكامل.'
             : 'Because this platform runs statically without a central server, progress from this browser appears automatically, and teachers can import student JSON report files exported from "My Dashboard" to inspect and export a unified CSV.'}
         </p>
       </div>

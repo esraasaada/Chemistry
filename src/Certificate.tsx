@@ -17,6 +17,7 @@ interface Props {
   onLangChange: (lang: Lang) => void;
   record: StudentProgressRecord;
   lessonTitles: string[];
+  certificateCode?: string;
 }
 
 export function Certificate({
@@ -26,6 +27,7 @@ export function Certificate({
   onLangChange,
   record,
   lessonTitles,
+  certificateCode,
 }: Props) {
   const isAr = lang === 'ar';
   const uniqueLessons = new Set(record.lessonsDone.filter(i => i >= 0 && i < TOTAL_LESSONS));
@@ -120,6 +122,11 @@ export function Certificate({
             <div className="cert-meta-block">
               <span>{isAr ? 'تاريخ الإتمام' : 'Completion Date'}</span>
               <strong>{formattedDate}</strong>
+              {certificateCode && (
+                <small style={{ display: 'block', marginTop: 4, fontVariantNumeric: 'tabular-nums', opacity: 0.78 }}>
+                  {isAr ? `رمز التوثيق: ${certificateCode}` : `ID: ${certificateCode}`}
+                </small>
+              )}
             </div>
             <div className="cert-seal" aria-hidden="true">
               <span>pH 0–14</span>
