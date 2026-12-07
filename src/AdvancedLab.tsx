@@ -34,6 +34,9 @@ import {
   LAB_COVERS,
   computeTitrationDrop,
   evaluateEquivalenceEstimate,
+  getLabSaveBlockers,
+  getTitrationAddBlocker,
+  normalizeDecimalInput,
 } from './labCovers';
 import { getAudioClipText } from './audioManifest';
 import { stopAllSpeech, useTutorVoice } from './tutorVoice';
@@ -90,6 +93,27 @@ function readStore(): Store {
 }
 
 const defaults: Config = { acid: 'hcl', base: 'naoh', ac: '0.1', bc: '0.1', av: '25', bv: '25', sample: 'acid' };
+
+function sanitizeDraftConfig(raw?: Partial<Config>): Config {
+  if (!raw) return { ...defaults };
+  const acid = typeof raw.acid === 'string' && acidMaterials.some(a => a.id === raw.acid) ? raw.acid : defaults.acid;
+  const base = typeof raw.base === 'string' && baseMaterials.some(b => b.id === raw.base) ? raw.base : defaults.base;
+  const sample = raw.sample === 'acid' || raw.sample === 'base' || raw.sample === 'water' ? raw.sample : defaults.sample;
+  const pickNum = (val: unknown, fallback: string) => {
+    const cleaned = typeof val === 'string' || typeof val === 'number' ? normalizeDecimalInput(String(val)) : '';
+    const num = Number(cleaned);
+    return cleaned && Number.isFinite(num) && num > 0 ? cleaned : fallback;
+  };
+  return {
+    acid,
+    base,
+    ac: pickNum(raw.ac, defaults.ac),
+    bc: pickNum(raw.bc, defaults.bc),
+    av: pickNum(raw.av, defaults.av),
+    bv: pickNum(raw.bv, defaults.bv),
+    sample,
+  };
+}
 
 const content = {
   measure: {
@@ -223,6 +247,7 @@ export default function AdvancedLab({
   pathwayNext,
   onSelectMode,
   onBackToCovers,
+  onOpenDashboard,
 }: {
   mode: LabMode;
   student: string;
@@ -233,6 +258,7 @@ export default function AdvancedLab({
   pathwayNext?: LabPathwayProps;
   onSelectMode?: (nextMode: LabMode) => void;
   onBackToCovers?: () => void;
+  onOpenDashboard?: () => void;
 }) {
   const isAr = lang === 'ar';
   const t = (ar: string, en: string) => (isAr ? ar : en);
@@ -242,10 +268,10 @@ export default function AdvancedLab({
   const initial = useMemo(() => readStore(), []);
   const draft = initial.drafts[mode];
 
-  const [config, setConfig] = useState<Config>(draft?.config || { ...defaults });
-  const [hypothesis, setHypothesis] = useState(draft?.hypothesis || '');
-  const [notes, setNotes] = useState(draft?.notes || '');
-  const [conclusion, setConclusion] = useState(draft?.conclusion || '');
+  const [config, setConfig] = useState<Config>(() => sanitizeDraftConfig(draft?.config));
+  const [hypothesis, setHypothesis] = useState(typeof draft?.hypothesis === 'string' ? draft.hypothesis : '');
+  const [notes, setNotes] = useState(typeof draft?.notes === 'string' ? draft.notes : '');
+  const [conclusion, setConclusion] = useState(typeof draft?.conclusion === 'string' ? draft.conclusion : '');
   const [probe, setProbe] = useState(false);
   const [run, setRun] = useState(false);
   const [added, setAdded] = useState(0);
@@ -328,7 +354,24 @@ export default function AdvancedLab({
   const crossed =
     mode === 'titrate' && samples.some(s => s.v < eq) && samples.some(s => s.v >= eq) && samples.some(s => s.v > eq);
   const expected = mode === 'titrate' ? 'متعادل' : phClass(ph);
+  const saveBlockers = getLabSaveBlockers({
+    mode,
+    valid,
+    reachable,
+    measured,
+    crossed,
+    hypothesis,
+    notes,
+    conclusion,
+    answer,
+    expected,
+    eq,
+    added,
+    lang,
+  });
   const ready =
+    valid &&
+    reachable &&
     measured &&
     (mode !== 'titrate' || crossed) &&
     hypothesis.trim().length >= 8 &&
@@ -575,6 +618,21 @@ export default function AdvancedLab({
     );
   }
 
+  function restoreDefaults() {
+    triggeredEventsRef.current.clear();
+    setConfig({ ...defaults });
+    setRun(false);
+    setProbe(false);
+    setAdded(0);
+    setDropTick(0);
+    setSamples([]);
+    setSelectedPoint(null);
+    setEqEstimate('');
+    setEqSubmitted(false);
+    setAnswer('');
+    setFeedback(t('تمت استعادة القيم الافتراضية للتجربة.', 'Default experiment values restored.'));
+  }
+
   function reset() {
     stopAllSpeech();
     triggeredEventsRef.current.clear();
@@ -591,6 +649,7 @@ export default function AdvancedLab({
     setNotes('');
     setConclusion('');
     setColor(false);
+    setJustSaved(false);
     setEncouragement(null);
     setFeedback(
       t('أُعيدت التجربة. الشارات والنتائج المحفوظة باقية، ويمكنك إجراء محاولة جديدة.', 'Experiment reset. Saved badges and results remain intact for a new trial.'),
@@ -630,17 +689,16 @@ export default function AdvancedLab({
     }
   }
 
-  const numeric = (label: string, keyName: keyof Config, min: number, max: number, step: string) => (
+  const numeric = (label: string, keyName: keyof Config, _min: number, _max: number, _step: string) => (
     <label>
       {label}
       <input
-        type="number"
+        type="text"
+        className="lab-decimal-input"
         value={config[keyName]}
-        min={min}
-        max={max}
-        step={step}
-        onChange={e => change(keyName, e.target.value)}
+        onChange={e => change(keyName, normalizeDecimalInput(e.target.value))}
         inputMode="decimal"
+        dir="ltr"
       />
     </label>
   );
@@ -691,6 +749,15 @@ export default function AdvancedLab({
     !reachable ||
     (mode === 'neutral' && run && probe) ||
     (mode === 'titrate' && probe && added >= 50);
+
+  const titrationAddBlocker =
+    mode === 'titrate'
+      ? getTitrationAddBlocker({ valid, reachable, probe, added, lang })
+      : !valid
+        ? t('أدخل قيماً صالحة للتركيز والحجم أولًا لتفعيل الأدوات.', 'Enter valid concentration and volume values first.')
+        : mode === 'neutral' && run && probe
+          ? t('تم خلط المحلولين وقياس الناتج — أكمل الملاحظات أو أعد التجربة لتكرارها.', 'Mixture already measured — complete notes or click Reset.')
+          : '';
 
   const stepperIcons =
     mode === 'measure'
@@ -882,20 +949,30 @@ export default function AdvancedLab({
             </label>
 
             {!valid && (
-              <p role="alert" className="lab-error">
-                {t(
-                  'أدخل قيماً صالحة: التركيز من 10⁻⁹ إلى 1 مول/لتر، والحجم من 1 إلى 250 مل.',
-                  'Enter valid values: concentration 10⁻⁹–1 M, volume 1–250 mL.',
-                )}
-              </p>
+              <div role="alert" className="lab-error">
+                <p>
+                  {t(
+                    'أدخل قيماً صالحة: التركيز من 10⁻⁹ إلى 1 مول/لتر، والحجم من 1 إلى 250 مل.',
+                    'Enter valid values: concentration 10⁻⁹–1 M, volume 1–250 mL.',
+                  )}
+                </p>
+                <button type="button" className="restore-defaults-btn" onClick={restoreDefaults}>
+                  {t('استعادة القيم الافتراضية', 'Restore Defaults')}
+                </button>
+              </div>
             )}
             {valid && !reachable && (
-              <p role="alert" className="lab-error">
-                {t(
-                  `حجم التكافؤ (${fmt(eq)} مل) خارج سعة السحاحة (0.05–49.95 مل). عدّل التركيز أو الحجم.`,
-                  `Equivalence volume (${fmt(eq)} mL) is outside the 0.05–49.95 mL burette range.`,
-                )}
-              </p>
+              <div role="alert" className="lab-error">
+                <p>
+                  {t(
+                    `حجم التكافؤ (${fmt(eq)} مل) خارج سعة السحاحة (0.05–49.95 مل). عدّل التركيز أو الحجم.`,
+                    `Equivalence volume (${fmt(eq)} mL) is outside the 0.05–49.95 mL burette range.`,
+                  )}
+                </p>
+                <button type="button" className="restore-defaults-btn" onClick={restoreDefaults}>
+                  {t('استعادة القيم الافتراضية', 'Restore Defaults')}
+                </button>
+              </div>
             )}
 
             <label className="lab-toggle">
@@ -972,14 +1049,32 @@ export default function AdvancedLab({
 
           <div className="instrument-actions secondary-actions">
             {mode !== 'measure' && (
-              <button type="button" disabled={!valid || !reachable} onClick={toggleProbe}>
+              <button
+                type="button"
+                className={mode === 'titrate' && !probe ? 'probe-prompt-btn' : ''}
+                disabled={!valid || !reachable}
+                onClick={toggleProbe}
+              >
                 {probe ? t('إخراج المسبار', 'Remove Probe') : t('إدخال المسبار', 'Insert Probe')}
               </button>
             )}
             {mode === 'titrate' && (
-              <button type="button" disabled={!valid || !reachable || added >= 50} onClick={() => drop(1)}>
-                {t('إضافة 1 مل', 'Add 1 mL')}
-              </button>
+              <>
+                <button
+                  type="button"
+                  disabled={!valid || !reachable || !probe || added >= 50}
+                  onClick={() => drop(0.05)}
+                >
+                  {t('أضف قطرة (0.05 مل)', 'Add Drop (0.05 mL)')}
+                </button>
+                <button
+                  type="button"
+                  disabled={!valid || !reachable || !probe || added >= 50}
+                  onClick={() => drop(1)}
+                >
+                  {t('إضافة 1 مل', 'Add 1 mL')}
+                </button>
+              </>
             )}
             <button type="button" onClick={reset}>
               <RotateCcw size={15} aria-hidden="true" />
@@ -991,6 +1086,12 @@ export default function AdvancedLab({
               </span>
             )}
           </div>
+
+          {titrationAddBlocker && (
+            <div className="lab-blocker-note" role="status">
+              <strong>{t('توضيح التفعيل:', 'Action Requirement:')}</strong> <span>{titrationAddBlocker}</span>
+            </div>
+          )}
 
           <div className="lab-live" role="status" aria-live="polite">
             {visibleFeedback}
@@ -1219,13 +1320,13 @@ export default function AdvancedLab({
                     {t('قدّر حجم نقطة التكافؤ من القفزة (مل)', 'Estimate Equivalence Volume from Jump (mL)')}
                     <div className="eq-estimate-row">
                       <input
-                        type="number"
-                        step="0.05"
-                        min="0.05"
-                        max="50"
+                        type="text"
+                        className="lab-decimal-input"
+                        inputMode="decimal"
+                        dir="ltr"
                         value={eqEstimate}
                         onChange={e => {
-                          setEqEstimate(e.target.value);
+                          setEqEstimate(normalizeDecimalInput(e.target.value));
                           setEqSubmitted(false);
                         }}
                         placeholder={t('مثال: 25.0', 'e.g. 25.0')}
@@ -1428,6 +1529,17 @@ export default function AdvancedLab({
           </button>
         </div>
 
+        {!ready && saveBlockers.length > 0 && (
+          <div className="save-blockers-box" role="status" aria-live="polite">
+            <strong>{t('لماذا زر الحفظ معطّل حاليًا؟ أكمل التالي:', 'Why Save is disabled — complete the following:')}</strong>
+            <ul>
+              {saveBlockers.map(reason => (
+                <li key={reason}>{reason}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         {storageError && (
           <p role="alert" className="lab-error">
             {t(
@@ -1438,15 +1550,58 @@ export default function AdvancedLab({
         )}
 
         {store.results[mode] && (
-          <div className="lab-success">
-            <button type="button" onClick={restore}>
-              {t('استعادة آخر تقرير محفوظ', 'Restore Last Saved Report')}
-            </button>
-            <p>
-              ✦ {t('الشارة:', 'Badge:')} {data.badge[isAr ? 0 : 1]} •{' '}
-              {t('آخر نتيجة محفوظة:', 'Last saved pH:')} {store.results[mode]!.ph.toFixed(2)} •{' '}
-              {new Date(store.results[mode]!.date).toLocaleString(isAr ? 'ar' : 'en-US', { timeZone: 'Asia/Dubai' })}
-            </p>
+          <div className="saved-report-card" role="status">
+            <div className="saved-report-head">
+              <div>
+                <span className="lab-badge">✦ {data.badge[isAr ? 0 : 1]}</span>
+                <h4>
+                  {justSaved
+                    ? t('تم حفظ تقرير التجربة وشارة الإنجاز بنجاح', 'Experiment Report & Badge Saved')
+                    : t('التقرير المخبري المحفوظ', 'Saved Lab Report')}
+                </h4>
+              </div>
+              <small>
+                {new Date(store.results[mode]!.date).toLocaleString(isAr ? 'ar' : 'en-US', { timeZone: 'Asia/Dubai' })}
+              </small>
+            </div>
+            <div className="saved-report-grid">
+              <div>
+                <span>{t('الرقم الهيدروجيني (pH)', 'Recorded pH')}</span>
+                <strong>{store.results[mode]!.ph.toFixed(2)}</strong>
+              </div>
+              <div>
+                <span>{t('تصنيف النتيجة', 'Classification')}</span>
+                <strong>{phClassLabel(store.results[mode]!.classification, lang)}</strong>
+              </div>
+              {mode === 'titrate' && (
+                <div>
+                  <span>{t('حجم القاعدة المضاف', 'Base Added')}</span>
+                  <strong>{fmt(store.results[mode]!.added)} {t('مل', 'mL')}</strong>
+                </div>
+              )}
+              <div>
+                <span>{t('اسم الطالب', 'Student')}</span>
+                <strong>{student || t('زائر', 'Guest')}</strong>
+              </div>
+            </div>
+            <div className="saved-report-notes">
+              <p><strong>{t('الفرضية:', 'Hypothesis:')}</strong> {store.results[mode]!.hypothesis}</p>
+              <p><strong>{t('الملاحظات:', 'Notes:')}</strong> {store.results[mode]!.notes}</p>
+              <p><strong>{t('الاستنتاج:', 'Conclusion:')}</strong> {store.results[mode]!.conclusion}</p>
+            </div>
+            <div className="saved-report-actions">
+              <button type="button" onClick={restore}>
+                {t('استعادة هذا التقرير على الطاولة', 'Load Saved Run on Bench')}
+              </button>
+              <button type="button" onClick={() => window.print()}>
+                {t('طباعة التقرير', 'Print Report')}
+              </button>
+              {onOpenDashboard && (
+                <button type="button" className="primary" onClick={onOpenDashboard}>
+                  {t('عرض الشارة والتقرير في لوحتي', 'View Badge in My Dashboard')}
+                </button>
+              )}
+            </div>
           </div>
         )}
 

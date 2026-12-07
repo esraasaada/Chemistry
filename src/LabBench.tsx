@@ -241,7 +241,7 @@ export function LabBench(p: Props) {
               onClick={() => !p.disabled && vesselAction()}
               onKeyDown={e => !p.disabled && handleKey(e, vesselAction)}
             >
-              <rect x="296" y="216" width="180" height="156" fill="transparent" />
+              <rect x="296" y="216" width="180" height="156" fill="transparent" pointerEvents="all" />
               <rect x="308" y="346" width="156" height="16" rx="8" fill="url(#stirPlate)" stroke="#94a3b8" strokeWidth="1.5" />
               <path
                 d="M312 224L322 234V334Q322 350 342 350H432Q452 350 452 334V224"
@@ -327,7 +327,7 @@ export function LabBench(p: Props) {
               onClick={() => !p.disabled && vesselAction()}
               onKeyDown={e => !p.disabled && handleKey(e, vesselAction)}
             >
-              <rect x="285" y="220" width="150" height="150" fill="transparent" />
+              <rect x="285" y="220" width="150" height="150" fill="transparent" pointerEvents="all" />
               <rect x="294" y="346" width="132" height="19" rx="7" fill="url(#stirPlate)" stroke="#94a3b8" strokeWidth="1.5" />
               <circle cx="406" cy="355" r="4" fill="#0d9488" />
               <path
@@ -394,6 +394,7 @@ export function LabBench(p: Props) {
               aria-disabled={p.disabled}
               aria-label={stopcockAriaLabel}
               className={p.disabled ? 'tool-disabled' : 'bench-tool'}
+              data-testid="burette-stopcock"
               onClick={e => {
                 e.stopPropagation();
                 if (!p.disabled) p.onDrop();
@@ -405,9 +406,23 @@ export function LabBench(p: Props) {
                 }
               }}
             >
-              <rect x="354" y="176" width="64" height="44" fill="transparent" />
-              <path d="M366 196H406" stroke="#0d9488" strokeWidth="9" strokeLinecap="round" />
-              <circle cx="385" cy="196" r="7" fill="#5eead4" stroke="#0f766e" strokeWidth="1.8" />
+              <rect x="348" y="172" width="76" height="52" fill="transparent" pointerEvents="all" />
+              {p.probe && !p.disabled && (
+                <circle cx="385" cy="196" r="17" fill="#14b8a6" opacity=".18" className="mix-rings" />
+              )}
+              <path d="M366 196H406" stroke={p.probe ? '#0d9488' : '#64748b'} strokeWidth="9" strokeLinecap="round" />
+              <circle
+                cx="385"
+                cy="196"
+                r="7.5"
+                fill={p.probe ? '#5eead4' : '#cbd5e1'}
+                stroke={p.probe ? '#0f766e' : '#475569'}
+                strokeWidth="1.8"
+              />
+              <rect x="411" y="185" width="48" height="20" rx="10" fill="#ffffff" fillOpacity=".94" stroke={p.probe ? '#14b8a6' : '#94a3b8'} strokeWidth="1.2" />
+              <text x="435" y="198" textAnchor="middle" fontSize="9.5" fontWeight="800" fill={p.probe ? '#0f766e' : '#475569'}>
+                {isAr ? 'الصمام' : 'Valve'}
+              </text>
             </g>
 
             {/* Single Falling Drop (Keyed by dropTick so each click animates cleanly once) */}
@@ -430,7 +445,7 @@ export function LabBench(p: Props) {
               onClick={() => !p.disabled && vesselAction()}
               onKeyDown={e => !p.disabled && handleKey(e, vesselAction)}
             >
-              <rect x="315" y="232" width="144" height="142" fill="transparent" />
+              <rect x="315" y="232" width="144" height="142" fill="transparent" pointerEvents="all" />
               <rect x="316" y="346" width="138" height="20" rx="8" fill="url(#stirPlate)" stroke="#94a3b8" strokeWidth="1.6" />
               <circle cx="430" cy="356" r="5" fill="#475569" />
               {/* Conical Flask Body */}
@@ -474,7 +489,7 @@ export function LabBench(p: Props) {
           onClick={() => !p.disabled && p.onProbe()}
           onKeyDown={e => !p.disabled && handleKey(e, p.onProbe)}
         >
-          <rect x="524" y="232" width="142" height="122" rx="18" fill="url(#meterBody)" stroke="#0891b2" strokeWidth="2.4" />
+          <rect x="524" y="232" width="142" height="122" rx="18" fill="url(#meterBody)" stroke={!p.probe && !p.disabled ? '#0d9488' : '#0891b2'} strokeWidth={!p.probe && !p.disabled ? '3' : '2.4'} pointerEvents="all" />
           <rect x="536" y="242" width="118" height="22" rx="7" fill="url(#tealAccent)" />
           <text x="595" y="257" textAnchor="middle" fill="#ffffff" fontSize="11" fontWeight="800">
             {isAr ? 'جهاز pH الرقمي' : 'Digital pH Meter'}
@@ -487,7 +502,11 @@ export function LabBench(p: Props) {
           <circle cx="595" cy="333" r="9" fill="#0891b2" />
           <circle cx="634" cy="333" r="9" fill="#0891b2" />
           <text x="595" y="350" textAnchor="middle" fill="#0f3c5c" fontSize="9.5" fontWeight="700">
-            25°C • Calibrated
+            {!p.probe && !p.disabled
+              ? isAr
+                ? 'انقر لإدخال المسبار'
+                : 'Click to insert probe'
+              : '25°C • Calibrated'}
           </text>
         </g>
 

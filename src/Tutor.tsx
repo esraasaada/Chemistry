@@ -105,9 +105,17 @@ export default function Tutor({name, setName, lesson, page, lab, request, naviga
   const labKey = lab ? JSON.stringify([lab.mode, lab.sample, lab.equation, lab.ac, lab.bc, lab.av, lab.bv]) : '';
 
   useEffect(() => {
-    if (welcome && dialog.current && !dialog.current.open) dialog.current.showModal();
-    if (!welcome && dialog.current?.open) dialog.current.close();
-  }, [welcome]);
+    if (welcome && page === 'الرئيسية' && dialog.current && !dialog.current.open) {
+      try {
+        dialog.current.showModal();
+      } catch {
+        /* ignore if dialog cannot open */
+      }
+    }
+    if ((!welcome || page !== 'الرئيسية') && dialog.current?.open) {
+      dialog.current.close();
+    }
+  }, [welcome, page]);
   useEffect(() => {
     setConversationTopic(lesson);
     setReading(-1);

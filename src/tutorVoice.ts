@@ -262,14 +262,16 @@ if (synth && typeof synth.addEventListener === 'function') {
 
 function cancelSynthIfNeeded(): boolean {
   if (!synth) return false;
-  const active = Boolean(synth.speaking || synth.pending || synth.paused);
-  if (active) {
-    try {
+  try {
+    const active = Boolean(synth.speaking || synth.pending || synth.paused);
+    if (active) {
       if (synth.paused) synth.resume();
-    } catch { /* ignore */ }
-    synth.cancel();
+      synth.cancel();
+    }
+    return active;
+  } catch {
+    return false;
   }
-  return active;
 }
 
 export function stopAllSpeech() {
@@ -518,7 +520,11 @@ function runSpeechSynthesis(
       }, 3000);
     }
 
-    synth!.speak(speech);
+    try {
+      synth!.speak(speech);
+    } catch {
+      handleFailure();
+    }
   }
 
   if (cancelledPrevious && isChromium && typeof window !== 'undefined') {
@@ -581,10 +587,22 @@ export function playAudioClip(
     return;
   }
 
-  const audio = new Audio();
-  audio.preload = 'auto';
-  audio.playbackRate = Math.min(1.5, Math.max(0.6, audioRate || 1));
-  activeAudioEl = audio;
+  let audio: HTMLAudioElement;
+  try {
+    audio = new Audio();
+    audio.preload = 'auto';
+    audio.playbackRate = Math.min(1.5, Math.max(0.6, audioRate || 1));
+    activeAudioEl = audio;
+  } catch {
+    setShared({
+      status: 'idle',
+      activeId: null,
+      source: null,
+      failed: true,
+      voiceNotice: strictMp3 ? strictUnavailableNotice : PLAYBACK_FAILED_MESSAGE,
+    });
+    return;
+  }
 
   setShared({
     status: 'loading',
@@ -609,7 +627,17 @@ export function playAudioClip(
       });
       return;
     }
-    runSpeechSynthesis([text], lang, rate, options?.done, undefined, activeId, reasonNotice);
+    try {
+      runSpeechSynthesis([text], lang, rate, options?.done, undefined, activeId, reasonNotice);
+    } catch {
+      setShared({
+        status: 'idle',
+        activeId: null,
+        source: null,
+        failed: true,
+        voiceNotice: reasonNotice,
+      });
+    }
   };
 
   audio.onended = () => {
@@ -628,23 +656,27 @@ export function playAudioClip(
     fallback(notice);
   };
 
-  audio.src = url;
-  const playPromise = audio.play();
-  if (playPromise && typeof playPromise.then === 'function') {
-    playPromise.then(
-      () => {
-        if (token !== speechGeneration || switchedToFallback) return;
-        setShared({ status: 'speaking', activeId, source: 'mp3', failed: false, voiceNotice: '' });
-      },
-      () => {
-        const notice = strictMp3
-          ? strictUnavailableNotice
-          : lang === 'ar'
-            ? `تعذّر تشغيل ملف الصوت (${url}) — يُستخدم النطق الاحتياطي للمتصفح.`
-            : `Could not play audio file (${url}) — using browser speech fallback.`;
-        fallback(notice);
-      },
-    );
+  try {
+    audio.src = url;
+    const playPromise = audio.play();
+    if (playPromise && typeof playPromise.then === 'function') {
+      playPromise.then(
+        () => {
+          if (token !== speechGeneration || switchedToFallback) return;
+          setShared({ status: 'speaking', activeId, source: 'mp3', failed: false, voiceNotice: '' });
+        },
+        () => {
+          const notice = strictMp3
+            ? strictUnavailableNotice
+            : lang === 'ar'
+              ? `تعذّر تشغيل ملف الصوت (${url}) — يُستخدم النطق الاحتياطي للمتصفح.`
+              : `Could not play audio file (${url}) — using browser speech fallback.`;
+          fallback(notice);
+        },
+      );
+    }
+  } catch {
+    fallback(strictMp3 ? strictUnavailableNotice : PLAYBACK_FAILED_MESSAGE);
   }
 }
 

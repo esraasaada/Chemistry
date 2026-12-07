@@ -116,7 +116,7 @@ export interface EquivalenceEvaluation {
 }
 
 export function evaluateEquivalenceEstimate(estimateRaw: string, actualEq: number): EquivalenceEvaluation {
-  const cleaned = estimateRaw.trim();
+  const cleaned = normalizeDecimalInput(estimateRaw).trim();
   const estimate = Number(cleaned);
   if (!cleaned || !Number.isFinite(estimate) || estimate <= 0 || estimate > 50) {
     return { valid: false, estimate: NaN, actualEq, diff: NaN, accurate: false };
@@ -130,3 +130,137 @@ export function evaluateEquivalenceEstimate(estimateRaw: string, actualEq: numbe
     accurate: diff <= 0.5,
   };
 }
+
+export function normalizeDecimalInput(raw: string): string {
+  const arabicDigits = '٠١٢٣٤٥٦٧٨٩';
+  const persianDigits = '۰۱۲۳۴۵۶۷۸۹';
+  return raw
+    .replace(/[٠-٩]/g, d => String(arabicDigits.indexOf(d)))
+    .replace(/[۰-۹]/g, d => String(persianDigits.indexOf(d)))
+    .replace(/[٫,]/g, '.')
+    .replace(/[\u200f\u200e\s]+/g, '');
+}
+
+export function getTitrationAddBlocker(params: {
+  valid: boolean;
+  reachable: boolean;
+  probe: boolean;
+  added: number;
+  lang: 'ar' | 'en';
+}): string {
+  const isAr = params.lang === 'ar';
+  if (!params.valid) {
+    return isAr
+      ? 'السبب: أدخل قيماً صالحة لتركيز وحجم المحاليل أولًا.'
+      : 'Reason: Enter valid solution concentration and volume values first.';
+  }
+  if (!params.reachable) {
+    return isAr
+      ? 'السبب: نقطة التكافؤ خارج مدى السحاحة (0.05–49.95 مل)؛ عدّل التركيز أو الحجم.'
+      : 'Reason: Equivalence volume is outside the 0.05–49.95 mL burette range.';
+  }
+  if (!params.probe) {
+    return isAr
+      ? 'أدخل المسبار أولًا لتظهر القراءة الابتدائية وتصبح أزرار الإضافة متاحة.'
+      : 'Insert the probe first to see the initial pH and unlock titration drops.';
+  }
+  if (params.added >= 50) {
+    return isAr
+      ? 'امتلأت السحاحة (50 مل) — اضغط «إعادة التجربة» لبدء محاولة جديدة.'
+      : 'Reached 50 mL burette limit — click Reset Experiment to start a new run.';
+  }
+  return '';
+}
+
+export function getLabSaveBlockers(params: {
+  mode: DevelopedLabMode;
+  valid: boolean;
+  reachable: boolean;
+  measured: boolean;
+  crossed: boolean;
+  hypothesis: string;
+  notes: string;
+  conclusion: string;
+  answer: string;
+  expected: string;
+  eq: number;
+  added: number;
+  lang: 'ar' | 'en';
+}): string[] {
+  const isAr = params.lang === 'ar';
+  const reasons: string[] = [];
+
+  if (!params.valid || !params.reachable) {
+    reasons.push(
+      isAr ? 'صحّح قيم التركيز والحجم في إعداد التجربة.' : 'Fix invalid concentration or volume inputs.',
+    );
+    return reasons;
+  }
+
+  if (!params.measured) {
+    reasons.push(
+      params.mode === 'neutral'
+        ? isAr
+          ? 'اخلط المحلولين وأدخل المسبار أولًا.'
+          : 'Mix the solutions and insert the probe first.'
+        : isAr
+          ? 'أدخل المسبار أولًا لقراءة الرقم الهيدروجيني.'
+          : 'Insert the pH probe first.',
+    );
+  }
+
+  if (params.mode === 'titrate' && !params.crossed) {
+    const eqLabel = params.eq.toFixed(2).replace(/\.00$/, '');
+    if (Math.abs(params.added - params.eq) < 1e-6) {
+      reasons.push(
+        isAr
+          ? `وصلت إلى نقطة التكافؤ (${eqLabel} مل) — أضف القاعدة حتى تتجاوز نقطة التكافؤ.`
+          : `At equivalence (${eqLabel} mL) — add base past equivalence.`,
+      );
+    } else {
+      reasons.push(
+        isAr
+          ? `أضف القاعدة حتى تتجاوز نقطة التكافؤ (${eqLabel} مل).`
+          : `Add base until you cross equivalence (${eqLabel} mL).`,
+      );
+    }
+  }
+
+  const hypLen = params.hypothesis.trim().length;
+  if (hypLen < 8) {
+    reasons.push(
+      isAr
+        ? `اكتب التوقّع / الفرضية (8 أحرف على الأقل — الحالي ${hypLen}).`
+        : `Write hypothesis (at least 8 chars — currently ${hypLen}).`,
+    );
+  }
+
+  const notesLen = params.notes.trim().length;
+  if (notesLen < 8) {
+    reasons.push(
+      isAr
+        ? `اكتب ملاحظات الطالب (8 أحرف على الأقل — الحالي ${notesLen}).`
+        : `Write observations (at least 8 chars — currently ${notesLen}).`,
+    );
+  }
+
+  const concLen = params.conclusion.trim().length;
+  if (concLen < 8) {
+    reasons.push(
+      isAr
+        ? `اكتب الاستنتاج (8 أحرف على الأقل — الحالي ${concLen}).`
+        : `Write conclusion (at least 8 chars — currently ${concLen}).`,
+    );
+  }
+
+  if (params.answer !== params.expected) {
+    reasons.push(
+      isAr
+        ? 'أجب عن سؤال التقويم بالإجابة الصحيحة.'
+        : 'Select the correct assessment answer.',
+    );
+  }
+
+  return reasons;
+}
+

@@ -4,9 +4,12 @@ import {
   computeTitrationDrop,
   evaluateEquivalenceEstimate,
   getLabCoverUrl,
+  getLabSaveBlockers,
+  getTitrationAddBlocker,
   getLabStageBgUrl,
+  normalizeDecimalInput,
 } from './labCovers';
-import { neutralize } from './labScience';
+import { equivalenceVolume, neutralize } from './labScience';
 
 describe('أغلفة المختبر الافتراضي ومنطق القطرة وتقدير التكافؤ', () => {
   it('توفر 3 أغلفة مختلفة وخلفية بصيغة WebP تعمل تحت / و/Chemistry/', () => {
@@ -41,11 +44,14 @@ describe('أغلفة المختبر الافتراضي ومنطق القطرة �
     expect(capped).toBeNull();
   });
 
-  it('يقيّم تقدير نقطة التكافؤ قبل إظهار خط المراجعة', () => {
+  it('يقيّم تقدير نقطة التكافؤ قبل إظهار خط المراجعة ويدعم الأرقام العربية', () => {
+    expect(normalizeDecimalInput('٠٫١٥')).toBe('0.15');
+    expect(normalizeDecimalInput('25,5')).toBe('25.5');
+
     expect(evaluateEquivalenceEstimate('', 25).valid).toBe(false);
     expect(evaluateEquivalenceEstimate('-2', 25).valid).toBe(false);
 
-    const close = evaluateEquivalenceEstimate('25.2', 25);
+    const close = evaluateEquivalenceEstimate('٢٥٫٢', 25);
     expect(close.valid).toBe(true);
     expect(close.accurate).toBe(true);
     expect(close.diff).toBeCloseTo(0.2, 6);
@@ -55,4 +61,89 @@ describe('أغلفة المختبر الافتراضي ومنطق القطرة �
     expect(far.accurate).toBe(false);
     expect(far.diff).toBeCloseTo(7, 6);
   });
+
+  it('يوضّح أسباب تعطيل أزرار الإضافة والحفظ ويكتمل المسار التسلسلي للمعايرة بعد عبور التكافؤ', () => {
+    // 1. Before probe insertion: addition blocker explains why Add buttons are locked
+    expect(
+      getTitrationAddBlocker({ valid: true, reachable: true, probe: false, added: 0, lang: 'ar' }),
+    ).toContain('أدخل المسبار أولًا');
+
+    // 2. After probe inserted: blocker clears and simulation adds 0.05 mL + 1 mL increments cleanly
+    expect(
+      getTitrationAddBlocker({ valid: true, reachable: true, probe: true, added: 0, lang: 'ar' }),
+    ).toBe('');
+
+    const eq = equivalenceVolume(0.1, 25, 0.1);
+    expect(eq).toBe(25);
+
+    const samples: { v: number; ph: number }[] = [{ v: 0, ph: neutralize(0.1, 25, 0.1, 0).ph }];
+    let added = 0;
+
+    // One 0.05 mL drop via stopcock / Add Drop
+    const dropStep = computeTitrationDrop(0.1, 25, 0.1, added, 0.05)!;
+    added = dropStep.nextAdded;
+    samples.push({ v: added, ph: dropStep.ph });
+    expect(added).toBe(0.05);
+
+    // Multiple 1 mL additions up to equivalence (25 mL) and just past it
+    for (let i = 0; i < 24; i++) {
+      const step = computeTitrationDrop(0.1, 25, 0.1, added, 1)!;
+      added = step.nextAdded;
+      samples.push({ v: added, ph: step.ph });
+    }
+    expect(added).toBe(24.05);
+
+    // Reach equivalence cleanly at 25.00 mL
+    const reachEq = computeTitrationDrop(0.1, 25, 0.1, added, 0.95)!;
+    added = reachEq.nextAdded;
+    samples.push({ v: added, ph: reachEq.ph });
+    expect(reachEq.hitEquivalence).toBe(true);
+    expect(reachEq.ph).toBeCloseTo(7, 8);
+
+    // Stopping exactly at equivalence still blocks Save with clear reason
+    const crossedAtEq = samples.some(s => s.v < eq) && samples.some(s => s.v >= eq) && samples.some(s => s.v > eq);
+    expect(crossedAtEq).toBe(false);
+    const blockersAtEq = getLabSaveBlockers({
+      mode: 'titrate',
+      valid: true,
+      reachable: true,
+      measured: true,
+      crossed: crossedAtEq,
+      hypothesis: 'أتوقع أن يتعادل المحلول عند التكافؤ',
+      notes: 'ارتفع الرقم الهيدروجيني تدريجياً ثم قفز',
+      conclusion: 'تساوت مولات الحمض والقاعدة عند التكافؤ',
+      answer: 'متعادل',
+      expected: 'متعادل',
+      eq,
+      added,
+      lang: 'ar',
+    });
+    expect(blockersAtEq.some(r => r.includes('تتجاوز نقطة التكافؤ'))).toBe(true);
+
+    // Cross past equivalence by 1 mL -> Save becomes completely unblocked
+    const pastEq = computeTitrationDrop(0.1, 25, 0.1, added, 1)!;
+    added = pastEq.nextAdded;
+    samples.push({ v: added, ph: pastEq.ph });
+    expect(pastEq.ph).toBeGreaterThan(10);
+
+    const crossedAfter = samples.some(s => s.v < eq) && samples.some(s => s.v >= eq) && samples.some(s => s.v > eq);
+    expect(crossedAfter).toBe(true);
+    const blockersReady = getLabSaveBlockers({
+      mode: 'titrate',
+      valid: true,
+      reachable: true,
+      measured: true,
+      crossed: crossedAfter,
+      hypothesis: 'أتوقع أن يتعادل المحلول عند التكافؤ',
+      notes: 'ارتفع الرقم الهيدروجيني تدريجياً ثم قفز',
+      conclusion: 'تساوت مولات الحمض والقاعدة عند التكافؤ',
+      answer: 'متعادل',
+      expected: 'متعادل',
+      eq,
+      added,
+      lang: 'ar',
+    });
+    expect(blockersReady).toEqual([]);
+  });
 });
+

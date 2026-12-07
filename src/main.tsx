@@ -3,6 +3,7 @@ import type { TutorLink } from "./Tutor";
 import type { LabSnapshot } from "./tutorLab";
 import AdvancedLab, { LabProgress, type LabMode } from "./AdvancedLab";
 import { LAB_COVERS, getLabCoverUrl } from "./labCovers";
+import { buildAppHash, parseAppHash, type LabPageView } from "./navigationHash";
 import { Certificate } from "./Certificate";
 import { TeacherDashboard } from "./TeacherDashboard";
 import { AnimatedBackdrop } from "./AnimatedBackdrop";
@@ -39,7 +40,31 @@ function initialMotionPref(): boolean {
   return true;
 }
 
+interface SavedLabEntry {
+  title: string;
+  date: string;
+  ph: number;
+  added: number;
+  classification: string;
+}
+
+function readSavedLabResults(): Partial<Record<LabMode, SavedLabEntry>> {
+  try {
+    const raw = JSON.parse(localStorage.getItem("chemistry-laboratory-v1") || "null");
+    if (raw?.version === 1 && raw.results && typeof raw.results === "object") {
+      return raw.results as Partial<Record<LabMode, SavedLabEntry>>;
+    }
+  } catch {
+    /* ignore */
+  }
+  return {};
+}
+
 function App() {
+  const initialRoute = useMemo(
+    () => (typeof window !== "undefined" ? parseAppHash(window.location.hash) : null),
+    [],
+  );
   const profile = useTutorProfile();
   const appLang = profile.preferences.language;
   const setAppLang = (lang: "ar" | "en") => {
@@ -58,14 +83,14 @@ function App() {
     setTutorRequest(previous => ({ mode, id: (previous?.id || 0) + 1 }));
   }
 
-  const [page, P] = useState("الرئيسية");
+  const [page, P] = useState(initialRoute?.page ?? "الرئيسية");
   const [name, N] = useState(localStorage.getItem("student") || "");
   const [dark, D] = useState(localStorage.getItem("dark") === "true");
   const [motion, setMotion] = useState(initialMotionPref);
   const [done, S] = useState<number[]>(JSON.parse(localStorage.getItem("done") || "[]"));
-  const [li, L] = useState(0);
-  const [lab, B] = useState(0);
-  const [labView, setLabView] = useState<"covers" | "workspace">("covers");
+  const [li, L] = useState(initialRoute?.li ?? 0);
+  const [lab, B] = useState(initialRoute?.lab ?? 0);
+  const [labView, setLabView] = useState<LabPageView>(initialRoute?.labView ?? "covers");
   const [solution, U] = useState(0);
   const [acid, A] = useState(0.1);
   const [base, C] = useState(0.1);
@@ -75,9 +100,40 @@ function App() {
   const [indicator, I] = useState<"universal" | "phenolphthalein" | "litmus">("universal");
   const [answers, F] = useState<Record<number, number>>({});
   const [score, H] = useState(Number(localStorage.getItem("score") || 0));
-  const [game, G] = useState(0);
+  const [game, G] = useState(initialRoute?.game ?? 0);
   const [points, J] = useState(Number(localStorage.getItem("points") || 0));
-  const [activePathway, setActivePathway] = useState<{ lessonIndex: number; stepIdx: number } | null>(null);
+  const [activePathway, setActivePathway] = useState<{ lessonIndex: number; stepIdx: number } | null>(
+    initialRoute?.activePathway ?? null,
+  );
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const nextHash = buildAppHash({ page, li, lab, labView, game, activePathway });
+    if (window.location.hash !== nextHash) {
+      try {
+        window.history.replaceState(null, "", nextHash);
+      } catch {
+        /* ignore */
+      }
+    }
+  }, [page, li, lab, labView, game, activePathway]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handleHashChange = () => {
+      const parsed = parseAppHash(window.location.hash);
+      if (!parsed) return;
+      stopAllSpeech();
+      P(parsed.page);
+      if (typeof parsed.li === "number") L(parsed.li);
+      if (typeof parsed.lab === "number") B(parsed.lab);
+      if (parsed.labView) setLabView(parsed.labView);
+      if (typeof parsed.game === "number") G(parsed.game);
+      if (parsed.activePathway !== undefined) setActivePathway(parsed.activePathway);
+    };
+    window.addEventListener("hashchange", handleHashChange);
+    return () => window.removeEventListener("hashchange", handleHashChange);
+  }, []);
 
   useEffect(() => {
     localStorage.setItem("student", name);
@@ -453,6 +509,7 @@ function App() {
                   T(0);
                 }}
                 onBackToCovers={() => setLabView("covers")}
+                onOpenDashboard={() => navigateSection("لوحتي")}
                 pathwayNext={
                   activePathway &&
                   currentPathwayStep?.kind === "lab" &&
@@ -711,6 +768,46 @@ function App() {
             </div>
             <TutorProgress progress={profile.progress} />
             <LabProgress lang={appLang} />
+            {(() => {
+              const savedLabs = readSavedLabResults();
+              const entries = LAB_COVERS.filter(c => savedLabs[c.mode]).map(c => ({
+                cover: c,
+                entry: savedLabs[c.mode]!,
+              }));
+              if (entries.length === 0) return null;
+              return (
+                <section className="dashboard-saved-labs" aria-label="التقارير المخبرية المحفوظة">
+                  <h3>التجارب المخبرية المحفوظة</h3>
+                  <div className="dashboard-labs-grid">
+                    {entries.map(({ cover, entry }) => (
+                      <article key={cover.mode} className="dashboard-lab-card">
+                        <div className="dashboard-lab-head">
+                          <strong>{cover.titleAr}</strong>
+                          <span className="lab-badge">✦ {cover.badgeAr}</span>
+                        </div>
+                        <p>
+                          pH = {entry.ph.toFixed(2)} • {entry.classification}
+                          {cover.mode === "titrate" ? ` • المضاف: ${entry.added.toFixed(2)} مل` : ""}
+                        </p>
+                        <small>{new Date(entry.date).toLocaleString("ar", { timeZone: "Asia/Dubai" })}</small>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActivePathway(null);
+                            B(cover.labIndex);
+                            T(0);
+                            setLabView("workspace");
+                            P("المختبر");
+                          }}
+                        >
+                          افتح التجربة
+                        </button>
+                      </article>
+                    ))}
+                  </div>
+                </section>
+              );
+            })()}
             <div className="cards">
               <article>
                 <h2>{Math.round((done.length / 8) * 100)}%</h2>إنجاز الدروس
