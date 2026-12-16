@@ -59,7 +59,7 @@ describe('digital chemistry textbook structure', () => {
       'قارن مدى التأيّن',
       'اكتشف المحلول بالكاشف',
       'جرّب خلط الحمض والقاعدة',
-      'ابدأ تجربة المعايرة',
+      'طبّق في المختبر',
       'اكتشف أثر الحموضة في حياتنا',
     ];
 
@@ -92,16 +92,13 @@ describe('digital chemistry textbook structure', () => {
       });
     });
 
-    // Multi-step chained pathways for Lessons 3 and 6 (0-indexed 2 and 5)
-    expect(LESSON_PATHWAYS[2].steps.map(s => s.kind)).toEqual(['lab', 'game', 'quiz']);
+    // Guided 3-stage (Learn -> Try -> Check) lab pathways for Lessons 3, 6, and 7 (0-indexed 2, 5, and 6)
+    expect(LESSON_PATHWAYS[2].steps.map(s => s.kind)).toEqual(['lab', 'quiz']);
     expect(LESSON_PATHWAYS[2].steps[0].labIndex).toBe(0);
-    expect(LESSON_PATHWAYS[2].steps[1].gameIndex).toBe(0);
 
-    expect(LESSON_PATHWAYS[5].steps.map(s => s.kind)).toEqual(['lab', 'game', 'quiz']);
+    expect(LESSON_PATHWAYS[5].steps.map(s => s.kind)).toEqual(['lab', 'quiz']);
     expect(LESSON_PATHWAYS[5].steps[0].labIndex).toBe(2);
-    expect(LESSON_PATHWAYS[5].steps[1].gameIndex).toBe(3);
 
-    // Direct titration lab (no extra steps before quiz) for Lesson 7 (index 6)
     expect(LESSON_PATHWAYS[6].steps.map(s => s.kind)).toEqual(['lab', 'quiz']);
     expect(LESSON_PATHWAYS[6].steps[0].labIndex).toBe(3);
 

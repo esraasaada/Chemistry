@@ -23,6 +23,12 @@ import {
   saveLessonPage,
 } from "./lessonsData";
 import {
+  isLabPathwayLesson,
+  loadPathwayStore,
+  markPathwayStageDone,
+  recordPathwayStage,
+} from "./pathwayState";
+import {
   getActiveUser,
   readLmsStore,
   subscribeLmsSync,
@@ -125,6 +131,7 @@ function App() {
   const [score, H] = useState(Number(localStorage.getItem("score") || 0));
   const [game, G] = useState(initialRoute?.game ?? 0);
   const [points, J] = useState(Number(localStorage.getItem("points") || 0));
+  const [lessonPageRequestKey, setLessonPageRequestKey] = useState(0);
   const [activePathway, setActivePathway] = useState<{ lessonIndex: number; stepIdx: number } | null>(
     initialRoute?.activePathway ?? null,
   );
@@ -265,18 +272,33 @@ function App() {
   const nextPathwayStep =
     activePathway && pathwaySpec ? pathwaySpec.steps[activePathway.stepIdx + 1] ?? null : null;
 
+  function openLessonAtPage(lessonIndex: number, pageIndex?: number) {
+    stopAllSpeech();
+    const targetPageIdx = pageIndex ?? (loadSavedLessonPages()[lessonIndex] ?? 0);
+    saveLessonPage(lessonIndex, targetPageIdx);
+    if (isLabPathwayLesson(lessonIndex)) {
+      recordPathwayStage(lessonIndex, "learn", { learnPage: targetPageIdx });
+    }
+    setActivePathway(null);
+    L(lessonIndex);
+    setLessonPageRequestKey(k => k + 1);
+    P("درس");
+    setReportTick(t => t + 1);
+  }
+
   function launchPathwayStep(lessonIndex: number, stepIdx: number) {
     const spec = LESSON_PATHWAYS.find(p => p.lessonIndex === lessonIndex);
     const step = spec?.steps[stepIdx];
     stopAllSpeech();
     if (!step) {
-      setActivePathway(null);
-      L(lessonIndex);
-      P("درس");
+      openLessonAtPage(lessonIndex);
       return;
     }
     setActivePathway({ lessonIndex, stepIdx });
     if (step.kind === "lab") {
+      if (isLabPathwayLesson(lessonIndex)) {
+        recordPathwayStage(lessonIndex, "try", { markPrevDone: true });
+      }
       B(step.labIndex ?? 0);
       T(0);
       setLabView("workspace");
@@ -287,8 +309,12 @@ function App() {
     } else if (step.kind === "mini-activity") {
       P("نشاط-الدرس");
     } else if (step.kind === "quiz") {
+      if (isLabPathwayLesson(lessonIndex)) {
+        recordPathwayStage(lessonIndex, "check");
+      }
       P("الاختبارات");
     }
+    setReportTick(t => t + 1);
   }
 
   function returnToPathwayLesson() {
@@ -298,9 +324,7 @@ function App() {
       return;
     }
     const targetLessonIdx = activePathway.lessonIndex;
-    setActivePathway(null);
-    L(targetLessonIdx);
-    P("درس");
+    openLessonAtPage(targetLessonIdx);
   }
 
   function navigateSection(targetPage: string) {
@@ -388,22 +412,12 @@ function App() {
               if (target.type === "pathway") {
                 launchPathwayStep(target.lessonIndex, target.stepIdx);
               } else if (target.type === "lesson") {
-                const pageToOpen = target.pageIndex ?? (loadSavedLessonPages()[target.lessonIndex] ?? 0);
-                saveLessonPage(target.lessonIndex, pageToOpen);
-                setActivePathway(null);
-                L(target.lessonIndex);
-                P("درس");
+                openLessonAtPage(target.lessonIndex, target.pageIndex);
               } else {
                 navigateSection(target.page);
               }
             }}
-            onOpenLesson={idx => {
-              const saved = loadSavedLessonPages()[idx] ?? 0;
-              saveLessonPage(idx, saved);
-              setActivePathway(null);
-              L(idx);
-              P("درس");
-            }}
+            onOpenLesson={idx => openLessonAtPage(idx)}
             onNavigateSection={targetPage => navigateSection(targetPage)}
           />
         )}
@@ -412,13 +426,7 @@ function App() {
           <LessonsCatalog
             done={done}
             lang={appLang}
-            onOpenLesson={idx => {
-              const saved = loadSavedLessonPages()[idx] ?? 0;
-              saveLessonPage(idx, saved);
-              setActivePathway(null);
-              L(idx);
-              P("درس");
-            }}
+            onOpenLesson={idx => openLessonAtPage(idx)}
           />
         )}
 
@@ -435,6 +443,7 @@ function App() {
             onSpeakLesson={speakLesson}
             onAskTutor={() => openTutor("lesson")}
             onLessonActivity={() => setReportTick(t => t + 1)}
+            pageRequestKey={lessonPageRequestKey}
             onCompleteLesson={idx => {
               S([...new Set([...done, idx])]);
               clearLastOpenedLessonIfMatches(idx);
@@ -444,6 +453,11 @@ function App() {
               P("الدروس");
             }}
             onStartPathway={idx => launchPathwayStep(idx, 0)}
+            onStartQuizStage={idx => {
+              const spec = LESSON_PATHWAYS.find(p => p.lessonIndex === idx);
+              const qStepIdx = spec ? spec.steps.findIndex(s => s.kind === "quiz") : -1;
+              launchPathwayStep(idx, qStepIdx >= 0 ? qStepIdx : 1);
+            }}
             onNavigateAction={target => {
               setActivePathway(null);
               if (target.targetPage === "المختبر") {
@@ -603,11 +617,22 @@ function App() {
                             ? nextPathwayStep?.buttonLabelAr || "العودة إلى الدرس"
                             : nextPathwayStep?.buttonLabelEn || "Return to Lesson",
                         nextStepIcon: nextPathwayStep?.kind === "game" ? "game" : "quiz",
+                        completedStages: loadPathwayStore().lessons[activePathway.lessonIndex]?.completedStages,
                         onNextStep: () => {
+                          if (isLabPathwayLesson(activePathway.lessonIndex)) {
+                            markPathwayStageDone(activePathway.lessonIndex, "try");
+                          }
                           markPathwayStepDone(activePathway.lessonIndex, activePathway.stepIdx);
                           launchPathwayStep(activePathway.lessonIndex, activePathway.stepIdx + 1);
                         },
                         onReturnToLesson: returnToPathwayLesson,
+                        onExperimentSaved: () => {
+                          if (isLabPathwayLesson(activePathway.lessonIndex)) {
+                            markPathwayStageDone(activePathway.lessonIndex, "try");
+                          }
+                          markPathwayStepDone(activePathway.lessonIndex, activePathway.stepIdx);
+                          setReportTick(t => t + 1);
+                        },
                       }
                     : undefined
                 }
@@ -838,6 +863,8 @@ function App() {
             onReturnToLesson={
               activePathway && currentPathwayStep?.kind === "quiz" ? returnToPathwayLesson : undefined
             }
+            onReviewLessonPage={(lessonIdx, pageIdx) => openLessonAtPage(lessonIdx, pageIdx)}
+            onOpenTryLab={lessonIdx => launchPathwayStep(lessonIdx, 0)}
             onSwitchToFullQuiz={
               activePathway && currentPathwayStep?.kind === "quiz"
                 ? () => setActivePathway(null)
@@ -847,6 +874,10 @@ function App() {
               if (activePathway) {
                 markPathwayStepDone(lessonIdx, activePathway.stepIdx);
               }
+              if (isLabPathwayLesson(lessonIdx)) {
+                markPathwayStageDone(lessonIdx, "check");
+              }
+              setReportTick(t => t + 1);
             }}
           />
         )}

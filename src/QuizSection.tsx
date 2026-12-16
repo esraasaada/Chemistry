@@ -21,6 +21,15 @@ import {
 } from './quizData';
 import { getLocalizedLessonBook } from './lessonsData';
 import { ChemText } from './chemFormat';
+import { PathwayStageBar } from './PathwayStageBar';
+import {
+  clearFocusedQuizDraft,
+  isLabPathwayLesson,
+  loadFocusedQuizDraft,
+  loadPathwayStore,
+  recordPathwayStage,
+  saveFocusedQuizDraft,
+} from './pathwayState';
 import type { Lang } from './tutorScience';
 import { playAudioClip, stopAllSpeech } from './tutorVoice';
 import './quiz.css';
@@ -366,7 +375,9 @@ function QuizVisualStage({ q, lang, activeHotspot, onSelectHotspot, onOpenZoom }
 
       <figcaption className="quiz-data-strip">
         {q.overlayBadges.map((badge, idx) => (
-          <span key={idx}>{isAr ? badge.ar : badge.en}</span>
+          <span key={idx}>
+            <ChemText text={isAr ? badge.ar : badge.en} />
+          </span>
         ))}
       </figcaption>
 
@@ -388,6 +399,8 @@ interface QuizViewProps {
   onReset: () => void;
   focusedLessonIndex?: number | null;
   onReturnToLesson?: () => void;
+  onReviewLessonPage?: (lessonIndex: number, pageIndex: number) => void;
+  onOpenTryLab?: (lessonIndex: number) => void;
   onSwitchToFullQuiz?: () => void;
   onCompleteFocusedQuiz?: (lessonIndex: number) => void;
 }
@@ -401,6 +414,8 @@ export function QuizView({
   onReset,
   focusedLessonIndex = null,
   onReturnToLesson,
+  onReviewLessonPage,
+  onOpenTryLab,
   onSwitchToFullQuiz,
   onCompleteFocusedQuiz,
 }: QuizViewProps) {
@@ -409,22 +424,49 @@ export function QuizView({
   const focusedBook = isFocused ? getLocalizedLessonBook(focusedLessonIndex!, lang) : null;
   const questionList = isFocused ? LESSON_FOCUS_QUIZZES[focusedLessonIndex!] : QUIZ_QUESTIONS;
 
+  const initialDraft =
+    typeof focusedLessonIndex === 'number' && LESSON_FOCUS_QUIZZES[focusedLessonIndex]
+      ? loadFocusedQuizDraft(focusedLessonIndex)
+      : null;
+
   const [mode, setMode] = useState<QuizMode>('practice');
-  const [focusedAnswers, setFocusedAnswers] = useState<Record<number, number>>({});
-  const [currentIdx, setCurrentIdx] = useState(0);
-  const [showReview, setShowReview] = useState(false);
+  const [focusedAnswers, setFocusedAnswers] = useState<Record<number, number>>(() => initialDraft?.answers ?? {});
+  const [currentIdx, setCurrentIdx] = useState(() =>
+    initialDraft ? Math.max(0, Math.min(questionList.length - 1, initialDraft.currentIdx)) : 0,
+  );
+  const [showReview, setShowReview] = useState(() => Boolean(initialDraft?.showReview));
   const [muted, setMuted] = useState(false);
   const [zoomOpen, setZoomOpen] = useState(false);
   const [activeHotspots, setActiveHotspots] = useState<Record<number, QuizHotspot | null>>({});
   const playedEventRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
-    setCurrentIdx(0);
-    setShowReview(false);
-    setFocusedAnswers({});
+    if (typeof focusedLessonIndex === 'number' && LESSON_FOCUS_QUIZZES[focusedLessonIndex]) {
+      const savedDraft = loadFocusedQuizDraft(focusedLessonIndex);
+      const maxLen = LESSON_FOCUS_QUIZZES[focusedLessonIndex].length;
+      setCurrentIdx(savedDraft ? Math.max(0, Math.min(maxLen - 1, savedDraft.currentIdx)) : 0);
+      setShowReview(Boolean(savedDraft?.showReview));
+      setFocusedAnswers(savedDraft?.answers ?? {});
+      if (isLabPathwayLesson(focusedLessonIndex)) {
+        recordPathwayStage(focusedLessonIndex, 'check');
+      }
+    } else {
+      setCurrentIdx(0);
+      setShowReview(false);
+      setFocusedAnswers({});
+    }
     setActiveHotspots({});
     playedEventRef.current.clear();
   }, [focusedLessonIndex]);
+
+  useEffect(() => {
+    if (!isFocused || typeof focusedLessonIndex !== 'number') return;
+    saveFocusedQuizDraft(focusedLessonIndex, {
+      answers: focusedAnswers,
+      currentIdx,
+      showReview,
+    });
+  }, [isFocused, focusedLessonIndex, focusedAnswers, currentIdx, showReview]);
 
   const effectiveMode: QuizMode = isFocused ? 'practice' : mode;
   const activeAnswers = isFocused ? focusedAnswers : answers;
@@ -502,7 +544,8 @@ export function QuizView({
     setActiveHotspots({});
     setShowReview(false);
     setCurrentIdx(0);
-    if (isFocused) {
+    if (isFocused && typeof focusedLessonIndex === 'number') {
+      clearFocusedQuizDraft(focusedLessonIndex);
       setFocusedAnswers({});
     } else {
       onReset();
@@ -620,6 +663,21 @@ export function QuizView({
         </div>
       </div>
 
+      {/* 3-Stage Pathway Progress Bar for Guided Lab Quizzes */}
+      {isFocused && focusedLessonIndex !== null && isLabPathwayLesson(focusedLessonIndex) && (
+        <PathwayStageBar
+          lessonTitle={focusedBook?.title}
+          currentStage="check"
+          completedStages={loadPathwayStore().lessons[focusedLessonIndex]?.completedStages}
+          lang={lang}
+          onSelectStage={stage => {
+            stopAllSpeech();
+            if (stage === 'learn') onReturnToLesson?.();
+            if (stage === 'try') onOpenTryLab?.(focusedLessonIndex);
+          }}
+        />
+      )}
+
       {/* Progress & Question Stepper */}
       <div className="quiz-progress-panel">
         <div className="quiz-progress-top">
@@ -698,17 +756,39 @@ export function QuizView({
                       ? item.optionsAr[chosenIdx]
                       : item.optionsEn[chosenIdx];
                 return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className={`quiz-review-item${chosenIdx === undefined || !isRight ? ' missing' : ''}`}
-                    onClick={() => switchQuestion(idx)}
-                  >
-                    <strong style={{ fontSize: '13.5px' }}>
-                      {idx + 1}. {isAr ? item.topicAr : item.topicEn} {isRight ? '✓' : ''}
-                    </strong>
-                    <span style={{ fontSize: '14px', fontWeight: 700 }}>{chosenLabel}</span>
-                  </button>
+                  <div key={item.id} className={`quiz-review-item-wrap${!isRight ? ' needs-review' : ''}`}>
+                    <button
+                      type="button"
+                      className={`quiz-review-item${chosenIdx === undefined || !isRight ? ' missing' : ''}`}
+                      onClick={() => switchQuestion(idx)}
+                    >
+                      <strong style={{ fontSize: '13.5px' }}>
+                        {idx + 1}. {isAr ? item.topicAr : item.topicEn} {isRight ? '✓' : '✗'}
+                      </strong>
+                      <span style={{ fontSize: '14px', fontWeight: 700 }}>
+                        <ChemText text={chosenLabel} />
+                      </span>
+                    </button>
+                    {!isRight &&
+                      focusedLessonIndex !== null &&
+                      typeof item.reviewPageIndex === 'number' &&
+                      onReviewLessonPage && (
+                        <button
+                          type="button"
+                          className="quiz-remediation-btn"
+                          onClick={() => {
+                            stopAllSpeech();
+                            onReviewLessonPage(focusedLessonIndex, item.reviewPageIndex!);
+                          }}
+                        >
+                          <span>
+                            {isAr
+                              ? `مراجعة المفهوم: ${item.reviewConceptAr || 'شرح الدرس'} (صفحة ${item.reviewPageIndex + 1})`
+                              : `Review: ${item.reviewConceptEn || 'Lesson concept'} (Page ${item.reviewPageIndex + 1})`}
+                          </span>
+                        </button>
+                      )}
+                  </div>
                 );
               })}
             </div>
@@ -864,7 +944,37 @@ export function QuizView({
 
             {practiceIsWrong && (
               <div className="quiz-feedback-box retry" role="status">
-                <ChemText text={isAr ? `تلميح: ${q.hintAr}` : `Hint: ${q.hintEn}`} />
+                <div>
+                  <ChemText text={isAr ? `تلميح علمي: ${q.hintAr}` : `Scientific Hint: ${q.hintEn}`} />
+                </div>
+                {isFocused &&
+                  focusedLessonIndex !== null &&
+                  typeof q.reviewPageIndex === 'number' &&
+                  onReviewLessonPage && (
+                    <div className="quiz-remediation-card">
+                      <span>
+                        {isAr
+                          ? 'تحتاج مراجعة سريعة؟ ارجع مباشرة إلى صفحة المفهوم:'
+                          : 'Need a quick refresher? Jump straight to the concept page:'}
+                      </span>
+                      <button
+                        type="button"
+                        className="quiz-remediation-btn"
+                        onClick={() => {
+                          stopAllSpeech();
+                          onReviewLessonPage(focusedLessonIndex, q.reviewPageIndex!);
+                        }}
+                      >
+                        <ChemText
+                          text={
+                            isAr
+                              ? `مراجعة «${q.reviewConceptAr || 'المفهوم'}» (صفحة ${q.reviewPageIndex + 1})`
+                              : `Review "${q.reviewConceptEn || 'Concept'}" (Page ${q.reviewPageIndex + 1})`
+                          }
+                        />
+                      </button>
+                    </div>
+                  )}
               </div>
             )}
 

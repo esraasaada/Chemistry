@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
   LAB_COVERS,
+  UNKNOWN_PH_SAMPLES,
   computeTitrationDrop,
   evaluateEquivalenceEstimate,
   getLabCoverUrl,
   getLabSaveBlockers,
+  getOutOfRangeBuretteGuidance,
   getTitrationAddBlocker,
   getLabStageBgUrl,
   normalizeDecimalInput,
 } from './labCovers';
-import { equivalenceVolume, neutralize } from './labScience';
+import { equivalenceVolume, neutralize, strongPH } from './labScience';
 
 describe('أغلفة المختبر الافتراضي ومنطق القطرة وتقدير التكافؤ', () => {
   it('توفر 3 أغلفة مختلفة وخلفية بصيغة WebP تعمل تحت / و/Chemistry/', () => {
@@ -144,6 +146,30 @@ describe('أغلفة المختبر الافتراضي ومنطق القطرة �
       lang: 'ar',
     });
     expect(blockersReady).toEqual([]);
+  });
+
+  it('يوفر عينات مجهولة صالحة لقياس pH، وتوجيه سحاحة واضح عند خروج نقطة التكافؤ عن 50 مل، وحساب المولات لحجمين متساويين بتراكيز مختلفة', () => {
+    expect(UNKNOWN_PH_SAMPLES).toHaveLength(3);
+    const pHs = UNKNOWN_PH_SAMPLES.map(s =>
+      strongPH(s.kind === 'water' ? 0 : s.kind === 'acid' ? s.concentration : -s.concentration),
+    );
+    expect(pHs[0]).toBeCloseTo(2, 4);
+    expect(pHs[1]).toBeCloseTo(11, 4);
+    expect(pHs[2]).toBeCloseTo(7, 4);
+
+    // Out-of-range burette guidance mentions actual calculated volume and actionable fixes
+    const highGuidanceAr = getOutOfRangeBuretteGuidance(62.5, 'ar');
+    expect(highGuidanceAr).toContain('62.5');
+    expect(highGuidanceAr).toContain('50');
+    const lowGuidanceEn = getOutOfRangeBuretteGuidance(0.02, 'en');
+    expect(lowGuidanceEn).toContain('0.02');
+
+    // Equal volumes (25 mL), different concentrations: 0.20 M HCl + 0.10 M NaOH -> excess acid
+    const eqVolDiffConc = neutralize(0.2, 25, 0.1, 25);
+    expect(eqVolDiffConc.acidMol).toBeCloseTo(0.005, 6);
+    expect(eqVolDiffConc.baseMol).toBeCloseTo(0.0025, 6);
+    expect(eqVolDiffConc.excessMol).toBeCloseTo(0.0025, 6);
+    expect(eqVolDiffConc.ph).toBeLessThan(2);
   });
 });
 

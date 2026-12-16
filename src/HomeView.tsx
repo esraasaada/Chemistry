@@ -22,6 +22,7 @@ import {
 import { getWelcomeAudioText } from './audioManifest';
 import { LessonCoverMedia } from './LessonsBook';
 import { LabCharacter } from './LabCharacters';
+import { loadPathwayStore } from './pathwayState';
 import { readCompletedLabs } from './studentReport';
 import {
   HOME_MAP_SHORT_TITLES,
@@ -128,6 +129,7 @@ export function HomeView({
     const savedPages = loadSavedLessonPages();
     const lastOpenedLesson = loadLastOpenedLesson();
     const completedPathwaySteps = loadCompletedPathwaySteps();
+    const pathwayStore = loadPathwayStore();
     const { labs: completedLabs } = readCompletedLabs();
     return computeHomeJourneyState({
       done,
@@ -137,6 +139,7 @@ export function HomeView({
       completedLabs,
       quizScore,
       gamePoints,
+      pathwayStore,
       lang: appLang,
     });
   }, [done, quizScore, gamePoints, refreshKey, appLang]);

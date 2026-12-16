@@ -25,6 +25,13 @@ import {
   type LessonDiagramId,
 } from './lessonsData';
 import { ChemText } from './chemFormat';
+import { PathwayStageBar } from './PathwayStageBar';
+import {
+  isLabPathwayLesson,
+  loadPathwayStore,
+  markPathwayStageDone as markStageDone,
+  recordPathwayStage,
+} from './pathwayState';
 import type { Lang } from './tutorScience';
 import type { AudioSource } from './tutorVoice';
 import './lessons.css';
@@ -828,8 +835,10 @@ interface LessonBookReaderProps {
   onCompleteLesson: (lessonIndex: number) => void;
   onNavigateAction: (target: LessonActionTarget) => void;
   onStartPathway: (lessonIndex: number) => void;
+  onStartQuizStage?: (lessonIndex: number) => void;
   onBackToCatalog: () => void;
   onLessonActivity?: () => void;
+  pageRequestKey?: number;
 }
 
 export function LessonBookReader({
@@ -846,8 +855,10 @@ export function LessonBookReader({
   onCompleteLesson,
   onNavigateAction,
   onStartPathway,
+  onStartQuizStage,
   onBackToCatalog,
   onLessonActivity,
+  pageRequestKey = 0,
 }: LessonBookReaderProps) {
   const isAr = appLang === 'ar';
   const book = getLocalizedLessonBook(lessonIndex, appLang);
@@ -859,13 +870,19 @@ export function LessonBookReader({
     const saved = loadSavedLessonPages()[book.index] ?? 0;
     setPageIdx(saved);
     saveLessonPage(book.index, saved);
+    if (isLabPathwayLesson(book.index)) {
+      recordPathwayStage(book.index, 'learn', { learnPage: saved });
+    }
     onLessonActivity?.();
-  }, [book.index]);
+  }, [book.index, pageRequestKey]);
 
   function goToPage(nextPage: number) {
     const clamped = Math.max(0, Math.min(book.pages.length - 1, nextPage));
     setPageIdx(clamped);
     saveLessonPage(book.index, clamped);
+    if (isLabPathwayLesson(book.index)) {
+      recordPathwayStage(book.index, 'learn', { learnPage: clamped });
+    }
     onLessonActivity?.();
   }
 
@@ -978,6 +995,26 @@ export function LessonBookReader({
           </div>
         )}
       </div>
+
+      {/* 3-Stage Pathway Progress Bar for Guided Lab Lessons */}
+      {isLabPathwayLesson(book.index) && (
+        <PathwayStageBar
+          lessonTitle={book.title}
+          currentStage="learn"
+          completedStages={loadPathwayStore().lessons[book.index]?.completedStages}
+          lang={appLang}
+          onSelectStage={stage => {
+            saveLessonPage(book.index, pageIdx);
+            if (stage === 'try') {
+              markStageDone(book.index, 'learn');
+              onStartPathway(book.index);
+            } else if (stage === 'check') {
+              markStageDone(book.index, 'learn');
+              onStartQuizStage?.(book.index);
+            }
+          }}
+        />
+      )}
 
       {/* Mini Table of Contents & Page Number */}
       <div className="book-toc-bar">
@@ -1236,6 +1273,9 @@ export function LessonBookReader({
                             className="primary"
                             onClick={() => {
                               saveLessonPage(book.index, pageIdx);
+                              if (isLabPathwayLesson(book.index)) {
+                                markStageDone(book.index, 'learn');
+                              }
                               onStartPathway(book.index);
                             }}
                           >

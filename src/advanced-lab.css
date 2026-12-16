@@ -458,8 +458,88 @@
 }
 
 /* Setup Card Fields */
-.lab-setup-card h3 {
+.lab-setup-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
   margin-bottom: 12px;
+}
+
+.lab-setup-head h3,
+.lab-setup-card h3 {
+  margin: 0;
+}
+
+.lab-setup-card > h3 {
+  margin-bottom: 12px;
+}
+
+.restore-defaults-btn.subtle {
+  margin-top: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  min-height: 32px;
+  padding: 4px 10px;
+  border-color: var(--lab-line);
+  background: var(--lab-soft);
+  color: var(--lab-accent-2);
+}
+
+.restore-defaults-btn.subtle:hover {
+  border-color: var(--lab-accent);
+  color: var(--lab-accent);
+}
+
+.lab-preset-block,
+.prediction-choice-block {
+  margin: 8px 0 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lab-preset-block > span,
+.prediction-choice-block > span {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--lab-text);
+}
+
+.lab-preset-row,
+.prediction-choice-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lab-preset-row button,
+.prediction-choice-row button {
+  flex: 1 1 auto;
+  min-height: 36px;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: 10px;
+  border: 1px solid var(--lab-line);
+  background: var(--lab-soft);
+  color: var(--lab-text);
+  cursor: pointer;
+}
+
+.lab-preset-row button:hover,
+.prediction-choice-row button:hover {
+  border-color: var(--lab-accent);
+}
+
+.lab-preset-row button.active,
+.prediction-choice-row button.active {
+  background: var(--lab-accent);
+  border-color: var(--lab-accent);
+  color: #ffffff;
 }
 
 .lab-setup-card label,
@@ -1056,6 +1136,41 @@
   color: var(--lab-muted);
 }
 
+.compare-box small.match-ok {
+  color: #047857;
+  font-weight: 800;
+}
+
+.dark .compare-box small.match-ok {
+  color: #6ee7b7;
+}
+
+.compare-box small.match-diff {
+  color: #b45309;
+  font-weight: 800;
+}
+
+.dark .compare-box small.match-diff {
+  color: #fcd34d;
+}
+
+.unknown-reveal-note {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #e0f2fe;
+  border: 1px solid #7dd3fc;
+  color: #0c4a6e;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.dark .unknown-reveal-note {
+  background: #143955;
+  border-color: #38bdf8;
+  color: #e0f2fe;
+}
+
 /* Titration Curve & Inspector */
 .titration-chart {
   color: #506780;
@@ -1101,6 +1216,34 @@
 .eq-estimate-row button {
   min-height: 40px;
   white-space: nowrap;
+}
+
+.eq-review-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.eq-endpoint-compare {
+  background: var(--lab-soft);
+  border: 1px solid var(--lab-line);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--lab-text);
+}
+
+.eq-endpoint-compare strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--lab-accent-2);
+  font-size: 12.5px;
+}
+
+.eq-endpoint-compare p {
+  margin: 4px 0 0;
 }
 
 /* Live Table */
@@ -1374,6 +1517,9 @@
   }
 
   .lab-setup-card > h3,
+  .lab-setup-card > .lab-setup-head,
+  .lab-setup-card > .lab-preset-block,
+  .lab-setup-card > .prediction-choice-block,
   .lab-setup-card > .setup-hypothesis-field,
   .lab-setup-card > .lab-error,
   .lab-setup-card > .lab-toggle {

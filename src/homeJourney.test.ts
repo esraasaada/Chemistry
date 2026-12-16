@@ -12,6 +12,13 @@ import {
   getHomeLabSceneUrl,
   getHomeSectionAssetUrl,
 } from './homeJourney';
+import {
+  loadFocusedQuizDraft,
+  loadPathwayStore,
+  markPathwayStageDone,
+  recordPathwayStage,
+  saveFocusedQuizDraft,
+} from './pathwayState';
 
 function installMockLocalStorage() {
   const store = new Map<string, string>();
@@ -198,5 +205,69 @@ describe('homeJourney state and assets', () => {
     expect(returningEn.ctaLabel).toBe('Continue Your Journey');
     expect(returningEn.nextTitle).toBe('The pH Scale');
     expect(returningEn.nextSubtitle).toContain('Page 4 of 5');
+  });
+
+  it('resumes active 3-stage lab pathway (Learn, Try, Check) with Continue Where You Left Off and persists quiz drafts', () => {
+    const storage = installMockLocalStorage();
+    storage.clear();
+
+    // Student opens Lesson 6 (Titration), reads page 2, then moves to Lab (Try stage)
+    saveLessonPage(6, 2);
+    recordPathwayStage(6, 'try', { markPrevDone: true, learnPage: 2 });
+
+    const atTryAr = computeHomeJourneyState({
+      done: [],
+      savedPages: loadSavedLessonPages(),
+      lastOpenedLesson: loadLastOpenedLesson(),
+      completedPathwaySteps: {},
+      completedLabs: [],
+      quizScore: 0,
+      gamePoints: 0,
+      pathwayStore: loadPathwayStore(),
+      lang: 'ar',
+    });
+
+    expect(atTryAr.ctaLabel).toBe('كمّل من وين وقفت');
+    expect(atTryAr.currentLessonIndex).toBe(6);
+    expect(atTryAr.nextSubtitle).toContain('جرّب');
+    expect(atTryAr.resumeTarget).toEqual({ type: 'pathway', lessonIndex: 6, stepIdx: 0 });
+
+    const atTryEn = computeHomeJourneyState({
+      done: [],
+      savedPages: loadSavedLessonPages(),
+      lastOpenedLesson: loadLastOpenedLesson(),
+      completedPathwaySteps: {},
+      completedLabs: [],
+      quizScore: 0,
+      gamePoints: 0,
+      pathwayStore: loadPathwayStore(),
+      lang: 'en',
+    });
+    expect(atTryEn.ctaLabel).toBe('Continue Where You Left Off');
+    expect(atTryEn.nextSubtitle).toContain('Try');
+
+    // Finish Try stage, start Check quiz, save draft answer mid-quiz
+    markPathwayStageDone(6, 'try');
+    recordPathwayStage(6, 'check', { markPrevDone: true });
+    saveFocusedQuizDraft(6, { answers: { 0: 0, 1: 2 }, currentIdx: 1, showReview: false });
+
+    const loadedDraft = loadFocusedQuizDraft(6);
+    expect(loadedDraft).toEqual({ answers: { 0: 0, 1: 2 }, currentIdx: 1, showReview: false });
+
+    const atCheck = computeHomeJourneyState({
+      done: [],
+      savedPages: loadSavedLessonPages(),
+      lastOpenedLesson: loadLastOpenedLesson(),
+      completedPathwaySteps: {},
+      completedLabs: ['titrate'],
+      quizScore: 0,
+      gamePoints: 0,
+      pathwayStore: loadPathwayStore(),
+      lang: 'ar',
+    });
+
+    expect(atCheck.ctaLabel).toBe('كمّل من وين وقفت');
+    expect(atCheck.nextSubtitle).toContain('تحقّق من فهمك');
+    expect(atCheck.resumeTarget).toEqual({ type: 'pathway', lessonIndex: 6, stepIdx: 1 });
   });
 });

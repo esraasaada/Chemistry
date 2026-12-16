@@ -33,6 +33,9 @@ export interface QuizQuestionSpec {
   explainEn: string;
   hintAudioClip: 'hint-ph' | 'hint-titrate';
   hotspots?: QuizHotspot[];
+  reviewPageIndex?: number;
+  reviewConceptAr?: string;
+  reviewConceptEn?: string;
 }
 
 // Preserves the exact 8 questions, learning objectives, and answer keys (index 0 in original qs).
@@ -317,11 +320,55 @@ export const LESSON_FOCUS_QUIZZES: Record<number, QuizQuestionSpec[]> = {
       hintAudioClip: 'hint-ph',
     },
   ],
-  // Lesson 2: pH Scale
+  // Lesson 2: pH Scale (3 targeted questions: pH reading, classification/water neutrality, ion concentration)
   2: [
-    QUIZ_QUESTIONS[0],
-    QUIZ_QUESTIONS[4],
-    QUIZ_QUESTIONS[7],
+    {
+      ...QUIZ_QUESTIONS[0],
+      reviewPageIndex: 0,
+      reviewConceptAr: 'تصنيف المحاليل وفق قيمة pH',
+      reviewConceptEn: 'Classifying solutions by pH',
+    },
+    {
+      ...QUIZ_QUESTIONS[4],
+      reviewPageIndex: 1,
+      reviewConceptAr: 'العلاقة اللوغاريتمية وتوازن [H₃O⁺] و[OH⁻]',
+      reviewConceptEn: 'Logarithmic pH & ion balance',
+    },
+    {
+      index: 2,
+      id: 'focus-l3-ion-concentration',
+      topicAr: 'الرقم الهيدروجيني وتركيز الأيونات',
+      topicEn: 'pH & Ion Concentration',
+      promptAr: 'عند 25°م، إذا كان محلول HCl رقمه الهيدروجيني pH = 2.0، فما قيمة تركيز أيونات الهيدرونيوم [H₃O⁺] فيه؟',
+      promptEn: 'At 25°C, if an HCl solution has pH = 2.0, what is its hydronium concentration [H₃O⁺]?',
+      optionsAr: [
+        '10⁻² مول/لتر (0.01 M)، وهي أكبر بـ 10 أضعاف من محلول pH = 3.0',
+        '2.0 مول/لتر، وهي أقل من محلول pH = 3.0',
+        '10⁻¹² مول/لتر، لأن الأيونات القاعدية هي السائدة',
+      ],
+      optionsEn: [
+        '10⁻² mol/L (0.01 M), which is 10× higher than pH = 3.0',
+        '2.0 mol/L, which is lower than pH = 3.0',
+        '10⁻¹² mol/L, because hydroxide ions predominate',
+      ],
+      correctIndex: 0,
+      imageFile: 'images/quizzes/q1-ph-meter.webp',
+      hasGeneratedWebp: true,
+      overlayBadges: [
+        { ar: 'pH = −log₁₀[H₃O⁺]', en: 'pH = −log₁₀[H₃O⁺]' },
+        { ar: 'المقارنة: pH = 2 مقابل 3', en: 'Compare: pH = 2 vs. 3' },
+      ],
+      altAr: 'مسبار رقمي داخل كأس محلول لحساب تركيز أيونات الهيدرونيوم من قيمة pH.',
+      altEn: 'Digital pH probe inside a beaker used to calculate [H₃O⁺] ion concentration from pH.',
+      hintAr: 'استخدم العلاقة العكسية [H₃O⁺] = 10⁻ᵖᴴ وتذكّر أن كل وحدة pH تعادل 10 أضعاف.',
+      hintEn: 'Use [H₃O⁺] = 10⁻ᵖᴴ and remember each 1-unit pH drop means 10× higher [H₃O⁺].',
+      explainAr: 'من العلاقة [H₃O⁺] = 10⁻ᵖᴴ نجد أن pH = 2 تعني 10⁻² = 0.01 M، وتزيد 10 أضعاف عن pH = 3 (10⁻³ M).',
+      explainEn: 'Since [H₃O⁺] = 10⁻ᵖᴴ, pH = 2 equals 10⁻² M (0.01 M), ten times higher than pH = 3 (10⁻³ M).',
+      hintAudioClip: 'hint-ph',
+      reviewPageIndex: 2,
+      reviewConceptAr: 'سلم الرقم الهيدروجيني والتدرّج العشري',
+      reviewConceptEn: 'Decimal pH scale & ion concentration',
+    },
   ],
   // Lesson 3: Strong vs. Weak Acids & Bases (strength vs concentration)
   3: [
@@ -388,9 +435,14 @@ export const LESSON_FOCUS_QUIZZES: Record<number, QuizQuestionSpec[]> = {
       hintAudioClip: 'hint-ph',
     },
   ],
-  // Lesson 5: Neutralization Reactions
+  // Lesson 5: Neutralization Reactions (3 targeted questions including equal volumes & different concentrations)
   5: [
-    QUIZ_QUESTIONS[1],
+    {
+      ...QUIZ_QUESTIONS[1],
+      reviewPageIndex: 1,
+      reviewConceptAr: 'معادلة التعادل ونواتج التفاعل',
+      reviewConceptEn: 'Neutralization equation & products',
+    },
     {
       index: 1,
       id: 'focus-l6-excess-acid',
@@ -422,16 +474,88 @@ export const LESSON_FOCUS_QUIZZES: Record<number, QuizQuestionSpec[]> = {
       explainAr: 'مولات HCl (0.003 مول) أكبر من مولات NaOH (0.002 مول)، فيتبقى 0.001 مول حمض فائض ويكون المحلول حمضيًا.',
       explainEn: 'HCl moles (0.003 mol) exceed NaOH moles (0.002 mol), leaving excess acid so pH < 7.',
       hintAudioClip: 'hint-ph',
+      reviewPageIndex: 3,
+      reviewConceptAr: 'مثال حساب المولات المتبقية',
+      reviewConceptEn: 'Calculating excess moles',
+    },
+    {
+      index: 2,
+      id: 'focus-l6-equal-vol-diff-conc',
+      topicAr: 'أثر التركيز عند تساوي الحجوم',
+      topicEn: 'Equal Volumes, Different Concentrations',
+      promptAr: 'إذا خلطنا حجمين متساويين: 25 مل من HCl (0.20 M) مع 25 مل من NaOH (0.10 M)، ما طبيعة المحلول الناتج؟',
+      promptEn: 'If we mix equal volumes: 25 mL of 0.20 M HCl with 25 mL of 0.10 M NaOH, what is the resulting mixture?',
+      optionsAr: [
+        'حمضي، لأن n(H⁺) = 0.0050 مول أكبر من n(OH⁻) = 0.0025 مول',
+        'متعادل دائمًا (pH = 7.0) لمجرد تساوي الحجمين (25 مل و25 مل)',
+        'قاعدي، لأن NaOH قاعدة أقوى من HCl',
+      ],
+      optionsEn: [
+        'Acidic, because n(H⁺) = 0.0050 mol exceeds n(OH⁻) = 0.0025 mol',
+        'Always neutral (pH = 7.0) solely because volumes are equal (25 mL each)',
+        'Basic, because NaOH is stronger than HCl',
+      ],
+      correctIndex: 0,
+      imageFile: 'images/quizzes/q2-neutralization.webp',
+      hasGeneratedWebp: true,
+      overlayBadges: [
+        { ar: '25 مل HCl (0.20 M) + 25 مل NaOH (0.10 M)', en: '25 mL HCl (0.20 M) + 25 mL NaOH (0.10 M)' },
+        { ar: 'n = C × V', en: 'n = C × V' },
+      ],
+      altAr: 'كأسا تعادل بحجمين متساويين وتراكيز مختلفة من الحمض والقاعدة.',
+      altEn: 'Neutralization flasks mixing equal volumes of different acid and base molarities.',
+      hintAr: 'تساوي الحجمين لا يكفي للتعادل! اضرب التركيز في الحجم باللتر (n = C × V) لكل منهما.',
+      hintEn: 'Equal volumes alone do not neutralize! Multiply concentration by volume (n = C × V) for each.',
+      explainAr: 'التعادل يعتمد على عدد المولات (n = C × V). هنا مولات الحمض ضعف مولات القاعدة فيتبقى فائض حمضي (pH ≈ 1.30).',
+      explainEn: 'Neutralization depends on moles (n = C × V). Acid has twice the moles of base, leaving excess H⁺ (pH ≈ 1.30).',
+      hintAudioClip: 'hint-ph',
+      reviewPageIndex: 1,
+      reviewConceptAr: 'شرط تساوي المولات وليس الحجوم',
+      reviewConceptEn: 'Why moles (not just volumes) determine neutrality',
     },
   ],
-  // Lesson 6: Acid-Base Titration
+  // Lesson 6: Acid-Base Titration (3 targeted questions: curve reading, CaVa=CbVb calculation, equivalence vs endpoint)
   6: [
-    QUIZ_QUESTIONS[6],
+    {
+      index: 0,
+      id: 'focus-l7-curve-reading',
+      topicAr: 'قراءة منحنى المعايرة',
+      topicEn: 'Reading a Titration Curve',
+      promptAr: 'عند قراءة منحنى معايرة حمض قوي HCl بقاعدة قوية NaOH، كيف نحدّد موقع نقطة التكافؤ من الرسم البياني؟',
+      promptEn: 'When reading a strong HCl + strong NaOH titration curve, how do you locate the equivalence point on the graph?',
+      optionsAr: [
+        'عند منتصف القفزة العمودية الحادة للرقم الهيدروجيني (حيث pH = 7.0 عند 25°م)',
+        'عند بداية المنحنى قبل إضافة أي قطرة من القاعدة (V = 0 مل)',
+        'عند الجزء الأفقي العلوي بعد امتلاء السحاحة بالكامل',
+      ],
+      optionsEn: [
+        'At the midpoint of the steep vertical pH jump (at pH = 7.0 at 25°C)',
+        'At the very start before any base is added (V = 0 mL)',
+        'Along the top flat plateau long after equivalence',
+      ],
+      correctIndex: 0,
+      imageFile: 'images/quizzes/q7-titration-burette.webp',
+      hasGeneratedWebp: true,
+      overlayBadges: [
+        { ar: 'منحنى M-S المميّز', en: 'Steep S-curve jump' },
+        { ar: 'تغيّر مفاجئ في pH', en: 'Sharp pH inflection' },
+      ],
+      altAr: 'سحاحة معايرة فوق دورق مخروطي لقراءة منحنى المعايرة.',
+      altEn: 'Titration burette over flask for reading a titration curve.',
+      hintAr: 'لاحظ الجزء الذي يتغير فيه الرقم الهيدروجيني قفزةً سريعة من ~3 إلى ~11 مقابل قطرات قليلة.',
+      hintEn: 'Look for the narrow volume region where pH shoots sharply upward from ~3 to ~11.',
+      explainAr: 'تمثل القفزة العمودية الحادة تحوّل المحلول من فائض حمضي إلى فائض قاعدي، وتقع نقطة التكافؤ في منتصفها تمامًا.',
+      explainEn: 'The steep vertical jump marks the switch from excess acid to excess base; equivalence sits right at its midpoint.',
+      hintAudioClip: 'hint-titrate',
+      reviewPageIndex: 2,
+      reviewConceptAr: 'قراءة منحنى المعايرة والقفزة الحادة',
+      reviewConceptEn: 'Reading the titration curve steep jump',
+    },
     {
       index: 1,
       id: 'focus-l7-equivalence-calc',
-      topicAr: 'منحنى المعايرة ونقطة التكافؤ',
-      topicEn: 'Titration Curve & Equivalence',
+      topicAr: 'حساب حجم التكافؤ',
+      topicEn: 'Calculating Equivalence Volume',
       promptAr: 'في معايرة 25 مل من HCl تركيزه 0.10 M بقاعدة NaOH تركيزها 0.10 M، ما حجم NaOH اللازم للوصول إلى نقطة التكافؤ؟',
       promptEn: 'In titrating 25 mL of 0.10 M HCl with 0.10 M NaOH, what NaOH volume reaches equivalence?',
       optionsAr: ['25 مل عند pH = 7.0', '12.5 مل عند pH = 3.0', '50 مل عند pH = 12.0'],
@@ -450,6 +574,44 @@ export const LESSON_FOCUS_QUIZZES: Record<number, QuizQuestionSpec[]> = {
       explainAr: 'عند تساوي التركيزين ونسبة التفاعل 1:1 يتساوى الحجمان (25 مل)، وتقع نقطة التكافؤ للحمض القوي والقاعدة القوية عند pH = 7.0.',
       explainEn: 'With equal concentrations in a 1:1 reaction, equivalence occurs at 25 mL and pH = 7.0.',
       hintAudioClip: 'hint-titrate',
+      reviewPageIndex: 3,
+      reviewConceptAr: 'تطبيق قانون المعايرة CₐVₐ = CᵦVᵦ',
+      reviewConceptEn: 'Applying CₐVₐ = CᵦVᵦ',
+    },
+    {
+      index: 2,
+      id: 'focus-l7-equiv-vs-endpoint',
+      topicAr: 'نقطة التكافؤ مقابل نقطة النهاية',
+      topicEn: 'Equivalence Point vs. Endpoint',
+      promptAr: 'ما الفرق العلمي الدقيق بين نقطة التكافؤ ونقطة النهاية في عملية المعايرة؟',
+      promptEn: 'What is the accurate scientific distinction between the equivalence point and the endpoint in titration?',
+      optionsAr: [
+        'نقطة التكافؤ لحظة تساوي المولات المتفاعلة نظريًا، بينما نقطة النهاية لحظة تغيّر لون الكاشف عمليًا',
+        'نقطة التكافؤ هي لحظة تغيّر لون الكاشف، بينما نقطة النهاية هي توقّف السحاحة عند 50 مل',
+        'المصطلحان متطابقان تمامًا ولا يحدث بينهما أي فرق',
+      ],
+      optionsEn: [
+        'Equivalence is stoichiometric mole equality; endpoint is the observed indicator color change',
+        'Equivalence is the indicator color change; endpoint is emptying the 50 mL burette',
+        'Both terms are identical with zero practical difference',
+      ],
+      correctIndex: 0,
+      imageFile: 'images/quizzes/q3-phenolphthalein.webp',
+      hasGeneratedWebp: true,
+      overlayBadges: [
+        { ar: 'التكافؤ: n(H⁺) = n(OH⁻)', en: 'Equivalence: n(H⁺) = n(OH⁻)' },
+        { ar: 'النهاية: تغيّر لون الكاشف', en: 'Endpoint: Indicator color shift' },
+      ],
+      altAr: 'قطّارة كاشف فوق دورق المعايرة لتوضيح الفرق بين نقطة التكافؤ ونقطة النهاية.',
+      altEn: 'Indicator dropper above a flask illustrating equivalence point vs. endpoint.',
+      hintAr: 'تذكّر: نقطة التكافؤ ترتبط بحسابات المعادلة الموزونة، بينما نقطة النهاية يراها المجرب بعينه عبر الكاشف.',
+      hintEn: 'Equivalence comes from stoichiometry (balanced equation), while endpoint is what you visually observe from the indicator.',
+      explainAr: 'نقطة التكافؤ تحددها النسبة المولية في المعادلة الموزونة، أما نقطة النهاية فهي اللحظة العملية التي يتبدّل فيها لون الكاشف، ولذلك نختار كاشفًا يتغير لونه ضمن القفزة الحادة.',
+      explainEn: 'Equivalence is determined by balanced mole stoichiometry; endpoint is the experimental indicator color change chosen to sit inside the steep curve jump.',
+      hintAudioClip: 'hint-titrate',
+      reviewPageIndex: 1,
+      reviewConceptAr: 'مقارنة نقطة التكافؤ ونقطة النهاية',
+      reviewConceptEn: 'Equivalence Point vs. Endpoint',
     },
   ],
   // Lesson 7: Everyday Applications (UAE environment)

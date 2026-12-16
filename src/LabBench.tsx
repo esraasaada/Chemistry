@@ -124,7 +124,9 @@ export function LabBench(p: Props) {
       ? 'H₂O'
       : p.sampleKind === 'base'
         ? 'NaOH'
-        : 'HCl';
+        : p.sampleKind === 'unknown'
+          ? '?'
+          : 'HCl';
 
   return (
     <div className="lab-scene">
@@ -221,7 +223,7 @@ export function LabBench(p: Props) {
               />
               <path
                 d="M201 278H263V319Q263 331 248 331H216Q201 331 201 319Z"
-                fill={p.sampleKind === 'base' ? '#2dd4bf' : p.sampleKind === 'water' ? '#bae6fd' : '#38bdf8'}
+                fill={p.sampleKind === 'base' ? '#2dd4bf' : p.sampleKind === 'water' ? '#bae6fd' : p.sampleKind === 'unknown' ? '#cbd5e1' : '#38bdf8'}
                 opacity=".4"
               />
               <rect x="210" y="210" width="44" height="18" rx="4" fill="#0f766e" />

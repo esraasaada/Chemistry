@@ -32,9 +32,11 @@ import { LabBench } from './LabBench';
 import { LabCharacter, type CharacterMood } from './LabCharacters';
 import {
   LAB_COVERS,
+  UNKNOWN_PH_SAMPLES,
   computeTitrationDrop,
   evaluateEquivalenceEstimate,
   getLabSaveBlockers,
+  getOutOfRangeBuretteGuidance,
   getTitrationAddBlocker,
   normalizeDecimalInput,
 } from './labCovers';
@@ -49,6 +51,9 @@ import {
   baseMaterials,
   saltEquation,
 } from './labScience';
+import { ChemText } from './chemFormat';
+import { PathwayStageBar } from './PathwayStageBar';
+import type { PathwayStage } from './pathwayState';
 import type { Lang } from './tutorScience';
 import './advanced-lab.css';
 
@@ -62,6 +67,7 @@ type Config = {
   av: string;
   bv: string;
   sample: string;
+  unknownPreset?: 0 | 1 | 2;
 };
 
 type Saved = {
@@ -77,7 +83,22 @@ type Saved = {
   samples: { v: number; ph: number }[];
 };
 
-type Draft = { config: Config; hypothesis: string; notes: string; conclusion: string };
+type Draft = {
+  config: Config;
+  hypothesis: string;
+  notes: string;
+  conclusion: string;
+  probe?: boolean;
+  run?: boolean;
+  added?: number;
+  samples?: { v: number; ph: number }[];
+  eqEstimate?: string;
+  eqSubmitted?: boolean;
+  answer?: string;
+  predictionChoice?: 'acid' | 'neutral' | 'base' | '';
+  color?: boolean;
+};
+
 type Store = { version: 1; drafts: Partial<Record<LabMode, Draft>>; results: Partial<Record<LabMode, Saved>> };
 
 const STORE = 'chemistry-laboratory-v1';
@@ -92,13 +113,26 @@ function readStore(): Store {
   return { version: 1, drafts: {}, results: {} };
 }
 
-const defaults: Config = { acid: 'hcl', base: 'naoh', ac: '0.1', bc: '0.1', av: '25', bv: '25', sample: 'acid' };
+const defaults: Config = {
+  acid: 'hcl',
+  base: 'naoh',
+  ac: '0.1',
+  bc: '0.1',
+  av: '25',
+  bv: '25',
+  sample: 'acid',
+  unknownPreset: 0,
+};
 
 function sanitizeDraftConfig(raw?: Partial<Config>): Config {
   if (!raw) return { ...defaults };
   const acid = typeof raw.acid === 'string' && acidMaterials.some(a => a.id === raw.acid) ? raw.acid : defaults.acid;
   const base = typeof raw.base === 'string' && baseMaterials.some(b => b.id === raw.base) ? raw.base : defaults.base;
-  const sample = raw.sample === 'acid' || raw.sample === 'base' || raw.sample === 'water' ? raw.sample : defaults.sample;
+  const sample =
+    raw.sample === 'acid' || raw.sample === 'base' || raw.sample === 'water' || raw.sample === 'unknown'
+      ? raw.sample
+      : defaults.sample;
+  const unknownPreset = raw.unknownPreset === 1 || raw.unknownPreset === 2 ? raw.unknownPreset : 0;
   const pickNum = (val: unknown, fallback: string) => {
     const cleaned = typeof val === 'string' || typeof val === 'number' ? normalizeDecimalInput(String(val)) : '';
     const num = Number(cleaned);
@@ -112,7 +146,21 @@ function sanitizeDraftConfig(raw?: Partial<Config>): Config {
     av: pickNum(raw.av, defaults.av),
     bv: pickNum(raw.bv, defaults.bv),
     sample,
+    unknownPreset,
   };
+}
+
+function sanitizeDraftSamples(raw?: unknown): { v: number; ph: number }[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter(
+      (item): item is { v: number; ph: number } =>
+        Boolean(item) &&
+        typeof item === 'object' &&
+        Number.isFinite((item as { v: unknown }).v) &&
+        Number.isFinite((item as { ph: unknown }).ph),
+    )
+    .map(item => ({ v: Number(item.v), ph: Number(item.ph) }));
 }
 
 const content = {
@@ -233,8 +281,10 @@ export interface LabPathwayProps {
   lessonTitle: string;
   nextStepLabel: string;
   nextStepIcon?: 'game' | 'quiz';
+  completedStages?: Partial<Record<PathwayStage, boolean>>;
   onNextStep: () => void;
   onReturnToLesson: () => void;
+  onExperimentSaved?: () => void;
 }
 
 export default function AdvancedLab({
@@ -272,17 +322,26 @@ export default function AdvancedLab({
   const [hypothesis, setHypothesis] = useState(typeof draft?.hypothesis === 'string' ? draft.hypothesis : '');
   const [notes, setNotes] = useState(typeof draft?.notes === 'string' ? draft.notes : '');
   const [conclusion, setConclusion] = useState(typeof draft?.conclusion === 'string' ? draft.conclusion : '');
-  const [probe, setProbe] = useState(false);
-  const [run, setRun] = useState(false);
-  const [added, setAdded] = useState(0);
+  const [probe, setProbe] = useState<boolean>(() => Boolean(draft?.probe));
+  const [run, setRun] = useState<boolean>(() => Boolean(draft?.run));
+  const [added, setAdded] = useState<number>(() =>
+    typeof draft?.added === 'number' && Number.isFinite(draft.added) && draft.added >= 0 && draft.added <= 50
+      ? draft.added
+      : 0,
+  );
   const [dropTick, setDropTick] = useState(0);
-  const [samples, setSamples] = useState<{ v: number; ph: number }[]>([]);
+  const [samples, setSamples] = useState<{ v: number; ph: number }[]>(() => sanitizeDraftSamples(draft?.samples));
   const [selectedPoint, setSelectedPoint] = useState<{ v: number; ph: number; source: 'recorded' | 'curve' } | null>(null);
-  const [eqEstimate, setEqEstimate] = useState('');
-  const [eqSubmitted, setEqSubmitted] = useState(false);
-  const [answer, setAnswer] = useState('');
+  const [eqEstimate, setEqEstimate] = useState<string>(() => (typeof draft?.eqEstimate === 'string' ? draft.eqEstimate : ''));
+  const [eqSubmitted, setEqSubmitted] = useState<boolean>(() => Boolean(draft?.eqSubmitted));
+  const [answer, setAnswer] = useState<string>(() => (typeof draft?.answer === 'string' ? draft.answer : ''));
+  const [predictionChoice, setPredictionChoice] = useState<'acid' | 'neutral' | 'base' | ''>(() =>
+    draft?.predictionChoice === 'acid' || draft?.predictionChoice === 'neutral' || draft?.predictionChoice === 'base'
+      ? draft.predictionChoice
+      : '',
+  );
   const [encourageMuted, setEncourageMuted] = useState(false);
-  const [color, setColor] = useState(false);
+  const [color, setColor] = useState<boolean>(() => Boolean(draft?.color));
   const [feedback, setFeedback] = useState('');
   const [encouragement, setEncouragement] = useState<{
     clipId: string;
@@ -302,26 +361,51 @@ export default function AdvancedLab({
   }, [lang, mode]);
 
   useEffect(() => {
-    triggeredEventsRef.current.clear();
-    setJustSaved(false);
-    setSelectedPoint(null);
-    setEqEstimate('');
-    setEqSubmitted(false);
-    setDropTick(0);
-  }, [mode]);
-
-  useEffect(() => {
     const s = readStore();
-    s.drafts[mode] = { config, hypothesis, notes, conclusion };
+    s.drafts[mode] = {
+      config,
+      hypothesis,
+      notes,
+      conclusion,
+      probe,
+      run,
+      added,
+      samples,
+      eqEstimate,
+      eqSubmitted,
+      answer,
+      predictionChoice,
+      color,
+    };
     try {
       localStorage.setItem(STORE, JSON.stringify(s));
       setStorageError(false);
     } catch {
       setStorageError(true);
     }
-  }, [config, hypothesis, notes, conclusion, mode]);
+  }, [
+    config,
+    hypothesis,
+    notes,
+    conclusion,
+    probe,
+    run,
+    added,
+    samples,
+    eqEstimate,
+    eqSubmitted,
+    answer,
+    predictionChoice,
+    color,
+    mode,
+  ]);
 
-  const ac = Number(config.ac);
+  const unknownSpec =
+    config.sample === 'unknown'
+      ? UNKNOWN_PH_SAMPLES[config.unknownPreset ?? 0] ?? UNKNOWN_PH_SAMPLES[0]
+      : null;
+  const effectiveMeasureKind = unknownSpec ? unknownSpec.kind : config.sample;
+  const ac = unknownSpec ? unknownSpec.concentration : Number(config.ac);
   const bc = Number(config.bc);
   const av = Number(config.av);
   const bv = Number(config.bv);
@@ -331,23 +415,23 @@ export default function AdvancedLab({
   const valid =
     validV(config.av) &&
     (mode === 'measure'
-      ? config.sample === 'water' || validC(config.ac)
+      ? config.sample === 'water' || config.sample === 'unknown' || validC(config.ac)
       : validC(config.ac) && validC(config.bc) && (mode !== 'neutral' || validV(config.bv)));
 
   const eq = valid && mode === 'titrate' ? equivalenceVolume(ac, av, bc) : 0;
   const reachable = mode !== 'titrate' || (eq >= 0.05 && eq <= 49.95);
   const result = valid
     ? neutralize(
-        mode === 'measure' ? (config.sample === 'acid' ? ac : 0) : ac,
+        mode === 'measure' ? (effectiveMeasureKind === 'acid' ? ac : 0) : ac,
         av,
-        mode === 'measure' ? (config.sample === 'base' ? ac : 0) : bc,
-        mode === 'measure' ? (config.sample === 'base' ? av : 0) : mode === 'neutral' ? bv : added,
+        mode === 'measure' ? (effectiveMeasureKind === 'base' ? ac : 0) : bc,
+        mode === 'measure' ? (effectiveMeasureKind === 'base' ? av : 0) : mode === 'neutral' ? bv : added,
       )
     : null;
 
   const ph =
     mode === 'measure' && valid
-      ? strongPH(config.sample === 'water' ? 0 : config.sample === 'acid' ? ac : -ac)
+      ? strongPH(effectiveMeasureKind === 'water' ? 0 : effectiveMeasureKind === 'acid' ? ac : -ac)
       : result?.ph ?? 7;
 
   const measured = run && probe && valid;
@@ -488,7 +572,7 @@ export default function AdvancedLab({
     labAudio.playClip(stepClipId, stepGuideText, undefined, stepClipId);
   }
 
-  function change(key: keyof Config, value: string) {
+  function change(key: keyof Config, value: string | number) {
     triggeredEventsRef.current.clear();
     setConfig(c => ({ ...c, [key]: value }));
     setRun(false);
@@ -506,6 +590,42 @@ export default function AdvancedLab({
         'Solution settings changed; run the measurement or mixing again.',
       ),
     );
+  }
+
+  function applyNeutralScenario(preset: 'diff-conc' | 'equal-eq' | 'excess-base') {
+    triggeredEventsRef.current.clear();
+    setRun(false);
+    setProbe(false);
+    setAdded(0);
+    setDropTick(0);
+    setSamples([]);
+    setSelectedPoint(null);
+    setAnswer('');
+    if (preset === 'diff-conc') {
+      setConfig(c => ({ ...c, acid: 'hcl', base: 'naoh', ac: '0.2', av: '25', bc: '0.1', bv: '25' }));
+      setFeedback(
+        t(
+          'تم اختيار سيناريو «أحجام متساوية وتراكيز مختلفة» (25 مل 0.20 M HCl + 25 مل 0.10 M NaOH). حدد توقعك ثم اخلط المحلولين.',
+          'Loaded "Equal Volumes, Different Concentrations" (25 mL 0.20 M HCl + 25 mL 0.10 M NaOH). Predict excess reactant and mix!',
+        ),
+      );
+    } else if (preset === 'equal-eq') {
+      setConfig(c => ({ ...c, acid: 'hcl', base: 'naoh', ac: '0.1', av: '25', bc: '0.1', bv: '25' }));
+      setFeedback(
+        t(
+          'تم اختيار سيناريو «تعادل تام 1:1» (25 مل 0.10 M HCl + 25 مل 0.10 M NaOH).',
+          'Loaded "Exact 1:1 Neutralization" (25 mL 0.10 M HCl + 25 mL 0.10 M NaOH).',
+        ),
+      );
+    } else {
+      setConfig(c => ({ ...c, acid: 'hcl', base: 'naoh', ac: '0.1', av: '20', bc: '0.1', bv: '30' }));
+      setFeedback(
+        t(
+          'تم اختيار سيناريو «فائض قاعدة» (20 مل 0.10 M HCl + 30 مل 0.10 M NaOH).',
+          'Loaded "Excess Base" (20 mL 0.10 M HCl + 30 mL 0.10 M NaOH).',
+        ),
+      );
+    }
   }
 
   function toggleProbe() {
@@ -566,8 +686,8 @@ export default function AdvancedLab({
     setFeedback(
       calc.nextAdded >= calc.eq
         ? t(
-            'وصلت إلى منطقة التكافؤ أو تجاوزتها. افحص المنحنى وقدّر حجم التكافؤ للمراجعة.',
-            'Reached or passed equivalence region. Inspect the curve and submit your equivalence estimate.',
+            'وصلت إلى منطقة التكافؤ أو تجاوزتها. افحص جدول القراءات والمنحنى وقدّر حجم التكافؤ للمراجعة.',
+            'Reached or passed equivalence region. Inspect the readings table and curve, then submit your equivalence estimate.',
           )
         : t(`أضفت ${fmt(ml)} مل؛ لاحظ تغيّر pH على الشاشة والمنحنى.`, `Added ${fmt(ml)} mL; observe the pH update on the meter and curve.`),
     );
@@ -630,7 +750,8 @@ export default function AdvancedLab({
     setEqEstimate('');
     setEqSubmitted(false);
     setAnswer('');
-    setFeedback(t('تمت استعادة القيم الافتراضية للتجربة.', 'Default experiment values restored.'));
+    setPredictionChoice('');
+    setFeedback(t('تمت استعادة القيم الافتراضية للتجربة (25.0 مل 0.10 M HCl + 0.10 M NaOH).', 'Default experiment values restored (25.0 mL 0.10 M HCl + 0.10 M NaOH).'));
   }
 
   function reset() {
@@ -645,6 +766,7 @@ export default function AdvancedLab({
     setEqEstimate('');
     setEqSubmitted(false);
     setAnswer('');
+    setPredictionChoice('');
     setHypothesis('');
     setNotes('');
     setConclusion('');
@@ -676,6 +798,7 @@ export default function AdvancedLab({
       setStore(s);
       setJustSaved(true);
       setStorageError(false);
+      pathwayNext?.onExperimentSaved?.();
       onActivity?.();
       setFeedback(
         t('حُفظ تقرير التجربة وشارة الإنجاز. تحصل على 30 نقطة لكل تجربة مختلفة دون تكرار النقاط.', 'Experiment report and achievement badge saved! You earn 30 points per unique experiment.'),
@@ -843,6 +966,23 @@ export default function AdvancedLab({
         </div>
       </div>
 
+      {pathwayNext && (
+        <PathwayStageBar
+          lessonTitle={pathwayNext.lessonTitle}
+          currentStage="try"
+          completedStages={{
+            learn: true,
+            ...(pathwayNext.completedStages || {}),
+            ...(justSaved || Boolean(store.results[mode]) ? { try: true } : {}),
+          }}
+          lang={lang}
+          onSelectStage={stage => {
+            if (stage === 'learn') pathwayNext.onReturnToLesson();
+            if (stage === 'check') pathwayNext.onNextStep();
+          }}
+        />
+      )}
+
       <LabProgress lang={lang} />
 
       {/* 3-Column Studio Workbench Grid (RTL Desktop: Steps Right | Bench Center | Results Left; Mobile: Steps -> Bench -> Results) */}
@@ -884,7 +1024,18 @@ export default function AdvancedLab({
           </div>
 
           <div className="lab-panel lab-setup-card">
-            <h3>{t('إعداد التجربة والتوقّع', 'Setup & Prediction')}</h3>
+            <div className="lab-setup-head">
+              <h3>{t('إعداد التجربة والتوقّع', 'Setup & Prediction')}</h3>
+              <button
+                type="button"
+                className="restore-defaults-btn subtle"
+                onClick={restoreDefaults}
+              >
+                <RotateCcw size={13} aria-hidden="true" />
+                <span>{t('استعادة القيم الافتراضية', 'Restore Defaults')}</span>
+              </button>
+            </div>
+
             {mode === 'measure' ? (
               <>
                 <label>
@@ -893,13 +1044,71 @@ export default function AdvancedLab({
                     <option value="acid">{t('حمض الهيدروكلوريك HCl', 'Hydrochloric Acid HCl')}</option>
                     <option value="base">{t('هيدروكسيد الصوديوم NaOH', 'Sodium Hydroxide NaOH')}</option>
                     <option value="water">{t('ماء نقي', 'Pure Water')}</option>
+                    <option value="unknown">{t('عيّنة مجهولة (تحدّي الاكتشاف)', 'Unknown Sample (Mystery Challenge)')}</option>
                   </select>
                 </label>
-                {config.sample !== 'water' && numeric(t('التركيز (مول/لتر)', 'Concentration (mol/L)'), 'ac', 1e-9, 1, 'any')}
+
+                {config.sample === 'unknown' ? (
+                  <div className="lab-preset-row" role="group" aria-label={t('اختيار العيّنة المجهولة', 'Select unknown sample')}>
+                    {UNKNOWN_PH_SAMPLES.map(u => (
+                      <button
+                        key={u.id}
+                        type="button"
+                        className={(config.unknownPreset ?? 0) === u.id ? 'active' : ''}
+                        onClick={() => change('unknownPreset', u.id)}
+                      >
+                        {isAr ? u.labelAr : u.labelEn}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  config.sample !== 'water' &&
+                  numeric(t('التركيز (مول/لتر)', 'Concentration (mol/L)'), 'ac', 1e-9, 1, 'any')
+                )}
+
                 {numeric(t('حجم العينة (مل)', 'Sample Volume (mL)'), 'av', 1, 250, '1')}
+
+                <div className="prediction-choice-block">
+                  <span>{t('توقّع تصنيف المحلول قبل القياس:', 'Predict Solution Classification:')}</span>
+                  <div className="prediction-choice-row" role="group" aria-label={t('توقّع التصنيف', 'Predict classification')}>
+                    {(
+                      [
+                        { id: 'acid', ar: 'حمضي', en: 'Acidic' },
+                        { id: 'neutral', ar: 'متعادل', en: 'Neutral' },
+                        { id: 'base', ar: 'قاعدي', en: 'Basic' },
+                      ] as const
+                    ).map(opt => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        className={predictionChoice === opt.id ? 'active' : ''}
+                        onClick={() => setPredictionChoice(opt.id)}
+                      >
+                        {isAr ? opt.ar : opt.en}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </>
             ) : (
               <>
+                {mode === 'neutral' && (
+                  <div className="lab-preset-block">
+                    <span>{t('سيناريوهات سريعة:', 'Quick Scenarios:')}</span>
+                    <div className="lab-preset-row">
+                      <button type="button" onClick={() => applyNeutralScenario('diff-conc')}>
+                        {t('أحجام متساوية وتراكيز مختلفة', 'Equal Vol., Diff. Conc.')}
+                      </button>
+                      <button type="button" onClick={() => applyNeutralScenario('equal-eq')}>
+                        {t('تعادل تام (1:1)', 'Exact Neutral (1:1)')}
+                      </button>
+                      <button type="button" onClick={() => applyNeutralScenario('excess-base')}>
+                        {t('فائض قاعدة', 'Excess Base')}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 <label>
                   {t('الحمض القوي', 'Strong Acid')}
                   <select value={config.acid} onChange={e => change('acid', e.target.value)}>
@@ -929,13 +1138,39 @@ export default function AdvancedLab({
                   {numeric(t('تركيز القاعدة (مول/لتر)', 'Base Conc. (M)'), 'bc', 1e-9, 1, 'any')}
                   {mode === 'neutral' && numeric(t('حجم القاعدة (مل)', 'Base Vol. (mL)'), 'bv', 1, 250, '1')}
                 </div>
+
+                {mode === 'neutral' && (
+                  <div className="prediction-choice-block">
+                    <span>{t('توقّع المتفاعل الفائض قبل الخلط:', 'Predict Excess Reactant Before Mixing:')}</span>
+                    <div className="prediction-choice-row" role="group" aria-label={t('توقّع المتفاعل الفائض', 'Predict excess reactant')}>
+                      {(
+                        [
+                          { id: 'acid', ar: 'فائض حمض', en: 'Excess Acid' },
+                          { id: 'neutral', ar: 'لا فائض (متعادل)', en: 'No Excess (Neutral)' },
+                          { id: 'base', ar: 'فائض قاعدة', en: 'Excess Base' },
+                        ] as const
+                      ).map(opt => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          className={predictionChoice === opt.id ? 'active' : ''}
+                          onClick={() => setPredictionChoice(opt.id)}
+                        >
+                          {isAr ? opt.ar : opt.en}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </>
             )}
 
             <label className="setup-hypothesis-field">
               {mode === 'neutral'
                 ? t('توقّعك قبل الخلط (الفرضية)', 'Your Prediction Before Mixing')
-                : t('الفرضية قبل التجربة (٨ أحرف+)', 'Hypothesis Before Running (8+ chars)')}
+                : mode === 'titrate'
+                  ? t('توقّع حجم التكافؤ والفرضية (٨ أحرف+)', 'Predict Equivalence Volume & Hypothesis (8+ chars)')
+                  : t('الفرضية قبل التجربة (٨ أحرف+)', 'Hypothesis Before Running (8+ chars)')}
               <textarea
                 rows={2}
                 value={hypothesis}
@@ -943,7 +1178,9 @@ export default function AdvancedLab({
                 placeholder={
                   mode === 'neutral'
                     ? t('أتوقع أن يكون الناتج حمضياً / متعادلاً / قاعدياً لأن…', 'I expect the mixture to be acidic/neutral/basic because…')
-                    : t('أتوقع أن… لأن…', 'I predict that… because…')
+                    : mode === 'titrate'
+                      ? t('أتوقع أن يقع التكافؤ عند 25 مل لأن CₐVₐ = CᵦVᵦ…', 'I predict equivalence at 25.0 mL because CₐVₐ = CᵦVᵦ…')
+                      : t('أتوقع أن… لأن…', 'I predict that… because…')
                 }
               />
             </label>
@@ -963,12 +1200,7 @@ export default function AdvancedLab({
             )}
             {valid && !reachable && (
               <div role="alert" className="lab-error">
-                <p>
-                  {t(
-                    `حجم التكافؤ (${fmt(eq)} مل) خارج سعة السحاحة (0.05–49.95 مل). عدّل التركيز أو الحجم.`,
-                    `Equivalence volume (${fmt(eq)} mL) is outside the 0.05–49.95 mL burette range.`,
-                  )}
-                </p>
+                <p>{getOutOfRangeBuretteGuidance(eq, lang)}</p>
                 <button type="button" className="restore-defaults-btn" onClick={restoreDefaults}>
                   {t('استعادة القيم الافتراضية', 'Restore Defaults')}
                 </button>
@@ -1179,26 +1411,99 @@ export default function AdvancedLab({
             </div>
           </div>
 
-          {/* NEUTRALIZATION: Side-by-side Prediction vs Measured Result */}
-          {mode === 'neutral' && (
+          {/* MEASURE: Prediction vs. Measured pH & Mystery Sample Reveal */}
+          {mode === 'measure' && (
             <div className="lab-panel comparison-card">
               <div className="lab-card-header">
-                <Scale size={17} aria-hidden="true" />
-                <h3>{t('التوقّع مقابل النتيجة الفعلية', 'Prediction vs. Actual Result')}</h3>
+                <TestTube2 size={17} aria-hidden="true" />
+                <h3>{t('التوقّع مقابل قراءة pH', 'Prediction vs. pH Reading')}</h3>
               </div>
 
               <div className="prediction-vs-actual">
                 <div className="compare-box prediction">
-                  <span className="compare-label">{t('توقّعك قبل الخلط', 'Your Prediction')}</span>
-                  <p>{hypothesis.trim() ? hypothesis : t('اكتب توقعك في خانة الفرضية على اليمين.', 'Write your prediction in the hypothesis box.')}</p>
+                  <span className="compare-label">{t('توقّعك المبدئي', 'Your Prediction')}</span>
+                  <p>
+                    {predictionChoice
+                      ? predictionChoice === 'acid'
+                        ? t('حمضي (pH < 7)', 'Acidic (pH < 7)')
+                        : predictionChoice === 'base'
+                          ? t('قاعدي (pH > 7)', 'Basic (pH > 7)')
+                          : t('متعادل (pH = 7)', 'Neutral (pH = 7)')
+                      : hypothesis.trim()
+                        ? hypothesis
+                        : t('اختر توقعك من قائمة الإعداد على اليمين.', 'Choose a prediction in Setup before probing.')}
+                  </p>
                 </div>
                 <div className="compare-box actual">
-                  <span className="compare-label">{t('النتيجة المقاسة', 'Actual Measured')}</span>
+                  <span className="compare-label">{t('القراءة المقاسة', 'Measured Reading')}</span>
+                  {measured ? (
+                    <>
+                      <p>
+                        <strong dir="ltr">pH = {ph.toFixed(2)}</strong> • {phClassLabel(phClass(ph), lang)}
+                      </p>
+                      {predictionChoice && (
+                        <small className={
+                          (predictionChoice === 'acid' && phClass(ph) === 'حمضي') ||
+                          (predictionChoice === 'base' && phClass(ph) === 'قاعدي') ||
+                          (predictionChoice === 'neutral' && phClass(ph) === 'متعادل')
+                            ? 'match-ok'
+                            : 'match-diff'
+                        }>
+                          {(predictionChoice === 'acid' && phClass(ph) === 'حمضي') ||
+                          (predictionChoice === 'base' && phClass(ph) === 'قاعدي') ||
+                          (predictionChoice === 'neutral' && phClass(ph) === 'متعادل')
+                            ? t('✓ طابقت توقعك!', '✓ Matches your prediction!')
+                            : t('✗ خالفت توقعك؛ راجع قيمة pH.', '✗ Differs from prediction; check pH.')}
+                        </small>
+                      )}
+                      {unknownSpec && answer !== '' && (
+                        <div className="unknown-reveal-note">
+                          <strong>{t('هوية العيّنة:', 'Sample Identity:')}</strong>{' '}
+                          <ChemText text={isAr ? unknownSpec.revealedAr : unknownSpec.revealedEn} />
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <p className="muted-line">{t('أدخل المسبار لعرض القراءة والتحقق من توقعك…', 'Insert the probe to measure and check your prediction…')}</p>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* NEUTRALIZATION: Side-by-side Prediction vs Measured Result with Mole Counts */}
+          {mode === 'neutral' && (
+            <div className="lab-panel comparison-card">
+              <div className="lab-card-header">
+                <Scale size={17} aria-hidden="true" />
+                <h3>{t('التوقّع مقابل النتيجة الفعلية (المولات)', 'Prediction vs. Actual Moles & Result')}</h3>
+              </div>
+
+              <div className="prediction-vs-actual">
+                <div className="compare-box prediction">
+                  <span className="compare-label">{t('توقّعك للفائض', 'Your Excess Prediction')}</span>
+                  <p>
+                    {predictionChoice
+                      ? predictionChoice === 'acid'
+                        ? t('فائض حمض (المزيج حمضي)', 'Excess Acid (Acidic)')
+                        : predictionChoice === 'base'
+                          ? t('فائض قاعدة (المزيج قاعدي)', 'Excess Base (Basic)')
+                          : t('لا فائض — تعادل تام', 'No Excess — Neutral')
+                      : hypothesis.trim()
+                        ? hypothesis
+                        : t('اختر المتفاعل الفائض المتوقع أو اكتب فرضيتك.', 'Select expected excess reactant or write your hypothesis.')}
+                  </p>
+                </div>
+                <div className="compare-box actual">
+                  <span className="compare-label">{t('النتيجة المقاسة بالمولات', 'Actual Mole Result')}</span>
                   {measured && result ? (
                     <>
                       <p>
-                        <strong>pH = {ph.toFixed(2)}</strong> • {phClassLabel(phClass(ph), lang)}
+                        <strong dir="ltr">pH = {ph.toFixed(2)}</strong> • {phClassLabel(phClass(ph), lang)}
                       </p>
+                      <small dir="ltr">
+                        n(H⁺) = {fmt(result.acidMol)} mol · n(OH⁻) = {fmt(result.baseMol)} mol
+                      </small>
                       <small>
                         {result.excessMol === 0
                           ? t('تساوت المولات (لا فائض)', 'Equal moles (no excess)')
@@ -1206,6 +1511,21 @@ export default function AdvancedLab({
                             ? t(`فائض حمض: ${fmt(Math.abs(result.excessMol))} مول`, `Excess acid: ${fmt(Math.abs(result.excessMol))} mol`)
                             : t(`فائض قاعدة: ${fmt(Math.abs(result.excessMol))} مول`, `Excess base: ${fmt(Math.abs(result.excessMol))} mol`)}
                       </small>
+                      {predictionChoice && (
+                        <small className={
+                          (predictionChoice === 'acid' && result.excessMol > 0) ||
+                          (predictionChoice === 'base' && result.excessMol < 0) ||
+                          (predictionChoice === 'neutral' && result.excessMol === 0)
+                            ? 'match-ok'
+                            : 'match-diff'
+                        }>
+                          {(predictionChoice === 'acid' && result.excessMol > 0) ||
+                          (predictionChoice === 'base' && result.excessMol < 0) ||
+                          (predictionChoice === 'neutral' && result.excessMol === 0)
+                            ? t('✓ تطابق توقعك مع حساب المولات (n = C × V)!', '✓ Your prediction matched the mole calculation (n = C × V)!')
+                            : t('✗ اختلف الناتج عن توقعك: قارن مولات الحمض والقاعدة أعلاه.', '✗ Result differed: compare acid vs. base moles above.')}
+                        </small>
+                      )}
                     </>
                   ) : (
                     <p className="muted-line">{t('بانتظار الخلط وإدخال المسبار…', 'Waiting for mix & probe…')}</p>
@@ -1343,17 +1663,44 @@ export default function AdvancedLab({
                   </label>
 
                   {eqEval && eqEval.valid && (
-                    <p className={eqEval.accurate ? 'lab-success' : 'lab-error'} role="status">
-                      {eqEval.accurate
-                        ? t(
-                            `✓ تقدير دقيق! قدّرت ${fmt(eqEval.estimate)} مل والتكافؤ النظري ${fmt(eqEval.actualEq)} مل — ظهر خط التكافؤ على المنحنى.`,
-                            `✓ Accurate estimate (${fmt(eqEval.estimate)} mL vs ${fmt(eqEval.actualEq)} mL). Equivalence line revealed on curve.`,
-                          )
-                        : t(
-                            `تقديرك ${fmt(eqEval.estimate)} مل، والتكافؤ النظري ${fmt(eqEval.actualEq)} مل (من C₁V₁ = C₂V₂). راجع خط التكافؤ الظاهر على المنحنى.`,
-                            `Your estimate: ${fmt(eqEval.estimate)} mL; theoretical: ${fmt(eqEval.actualEq)} mL (C₁V₁ = C₂V₂). Review line on curve.`,
+                    <div className="eq-review-wrap">
+                      <p className={eqEval.accurate ? 'lab-success' : 'lab-error'} role="status">
+                        {eqEval.accurate
+                          ? t(
+                              `✓ تقدير دقيق! قدّرت ${fmt(eqEval.estimate)} مل والتكافؤ النظري ${fmt(eqEval.actualEq)} مل — ظهر خط التكافؤ على المنحنى.`,
+                              `✓ Accurate estimate (${fmt(eqEval.estimate)} mL vs ${fmt(eqEval.actualEq)} mL). Equivalence line revealed on curve.`,
+                            )
+                          : t(
+                              `تقديرك ${fmt(eqEval.estimate)} مل، والتكافؤ النظري ${fmt(eqEval.actualEq)} مل (من C₁V₁ = C₂V₂). راجع خط التكافؤ الظاهر على المنحنى.`,
+                              `Your estimate: ${fmt(eqEval.estimate)} mL; theoretical: ${fmt(eqEval.actualEq)} mL (C₁V₁ = C₂V₂). Review line on curve.`,
+                            )}
+                      </p>
+
+                      <div className="eq-endpoint-compare" role="note">
+                        <strong>
+                          {t(
+                            'الفرق العلمي: نقطة التكافؤ مقابل نقطة النهاية',
+                            'Scientific Distinction: Equivalence Point vs. Endpoint',
                           )}
-                    </p>
+                        </strong>
+                        <p>
+                          <ChemText
+                            text={t(
+                              `• نقطة التكافؤ (Equivalence Point): لحظة نظرية يتساوى فيها عدد مولات الحمض والقاعدة تمامًا وفق المعادلة الموزونة (${saltEquation(config.acid, config.base)}، أي n(H⁺) = n(OH⁻) عند ${fmt(eq)} مل وpH = 7.0).`,
+                              `• Equivalence Point: Theoretical stoichiometric point where moles of acid and base match the balanced equation (${saltEquation(config.acid, config.base)}, i.e. n(H⁺) = n(OH⁻) at ${fmt(eq)} mL and pH = 7.0).`,
+                            )}
+                          />
+                        </p>
+                        <p>
+                          <ChemText
+                            text={t(
+                              '• نقطة النهاية (Endpoint): اللحظة العملية التي نرصد فيها تغيّر لون الكاشف المفاجئ في الدورق، لذا نختار كاشفًا يتغيّر لونه داخل القفزة العمودية الحادة للمنحنى.',
+                              '• Endpoint: Experimental moment when the indicator noticeably changes color in the flask, chosen to fall within the steep vertical curve jump.',
+                            )}
+                          />
+                        </p>
+                      </div>
+                    </div>
                   )}
                 </div>
               </div>

@@ -264,3 +264,61 @@ export function getLabSaveBlockers(params: {
   return reasons;
 }
 
+export interface UnknownSampleSpec {
+  id: 0 | 1 | 2;
+  kind: 'acid' | 'base' | 'water';
+  concentration: number;
+  formula: string;
+  labelAr: string;
+  labelEn: string;
+  revealedAr: string;
+  revealedEn: string;
+}
+
+export const UNKNOWN_PH_SAMPLES: readonly UnknownSampleSpec[] = [
+  {
+    id: 0,
+    kind: 'acid',
+    concentration: 0.01,
+    formula: 'HCl',
+    labelAr: 'عيّنة مجهولة (A)',
+    labelEn: 'Unknown Sample (A)',
+    revealedAr: 'محلول حمض الهيدروكلوريك HCl (0.01 M) — حمضي لأن [H₃O⁺] = 10⁻² M > [OH⁻]',
+    revealedEn: 'Hydrochloric Acid HCl (0.01 M) — Acidic since [H₃O⁺] = 10⁻² M > [OH⁻]',
+  },
+  {
+    id: 1,
+    kind: 'base',
+    concentration: 0.001,
+    formula: 'NaOH',
+    labelAr: 'عيّنة مجهولة (B)',
+    labelEn: 'Unknown Sample (B)',
+    revealedAr: 'محلول هيدروكسيد الصوديوم NaOH (0.001 M) — قاعدي لأن [OH⁻] > [H₃O⁺]',
+    revealedEn: 'Sodium Hydroxide NaOH (0.001 M) — Basic since [OH⁻] > [H₃O⁺]',
+  },
+  {
+    id: 2,
+    kind: 'water',
+    concentration: 0,
+    formula: 'H₂O',
+    labelAr: 'عيّنة مجهولة (C)',
+    labelEn: 'Unknown Sample (C)',
+    revealedAr: 'ماء نقي مقطّر H₂O عند 25°م — متعادل لأن [H₃O⁺] = [OH⁻] = 10⁻⁷ M',
+    revealedEn: 'Pure Distilled Water H₂O at 25°C — Neutral since [H₃O⁺] = [OH⁻] = 10⁻⁷ M',
+  },
+];
+
+export function getOutOfRangeBuretteGuidance(eq: number, lang: 'ar' | 'en'): string {
+  const isAr = lang === 'ar';
+  const eqStr = Number.isFinite(eq) ? eq.toLocaleString(isAr ? 'ar' : 'en-US', { maximumSignificantDigits: 4 }) : '—';
+  if (eq > 49.95) {
+    return isAr
+      ? `حجم التكافؤ (${eqStr} مل) أكبر من سعة السحاحة (50 مل). لجعله ضمن المدى: ارفع تركيز القاعدة (Cᵦ) أو قلّل حجم الحمض (Vₐ) أو تركيزه (Cₐ)، أو استعِد القيم الافتراضية.`
+      : `Equivalence volume (${eqStr} mL) exceeds the 50 mL burette limit. Increase base concentration [Base], reduce acid volume/concentration, or click Restore Defaults.`;
+  }
+  return isAr
+    ? `حجم التكافؤ (${eqStr} مل) أصغر من حجم قطرة واحدة (0.05 مل). قلّل تركيز القاعدة (Cᵦ) أو زِد حجم الحمض (Vₐ) ليقع بين 0.05 و49.95 مل.`
+    : `Equivalence volume (${eqStr} mL) is below 0.05 mL (1 drop). Lower base concentration [Base] or increase acid volume so it falls inside 0.05–49.95 mL.`;
+}
+
+

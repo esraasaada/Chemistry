@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { QUIZ_QUESTIONS, calculateQuizPercentage, getQuestionPrompt, getQuizImageUrl } from './quizData';
+import { LESSON_BOOKS } from './lessonsData';
+import { LESSON_FOCUS_QUIZZES, QUIZ_QUESTIONS, calculateQuizPercentage, getQuestionPrompt, getQuizImageUrl } from './quizData';
 
 describe('quizData', () => {
   it('preserves all 8 chemistry questions, bilingual copy, and valid answer keys', () => {
@@ -39,5 +40,22 @@ describe('quizData', () => {
 
     const empty: Record<number, number> = {};
     expect(calculateQuizPercentage(empty)).toBe(0);
+  });
+
+  it('provides 3-question bilingual focused quizzes with valid reviewPageIndex links for pH, Neutralization, and Titration', () => {
+    for (const lessonIdx of [2, 5, 6]) {
+      const qs = LESSON_FOCUS_QUIZZES[lessonIdx];
+      expect(qs).toHaveLength(3);
+      for (const q of qs) {
+        expect(q.optionsAr).toHaveLength(3);
+        expect(q.optionsEn).toHaveLength(3);
+        expect(q.correctIndex).toBe(0);
+        expect(typeof q.reviewPageIndex).toBe('number');
+        expect(q.reviewPageIndex!).toBeGreaterThanOrEqual(0);
+        expect(q.reviewPageIndex!).toBeLessThan(LESSON_BOOKS[lessonIdx].pages.length);
+        expect(q.reviewConceptAr).toBeTruthy();
+        expect(q.reviewConceptEn).toBeTruthy();
+      }
+    }
   });
 });

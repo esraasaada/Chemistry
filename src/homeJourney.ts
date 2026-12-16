@@ -5,6 +5,13 @@ import {
   type LastLessonVisit,
   type LessonPathwayStep,
 } from './lessonsData';
+import {
+  getStageLabel,
+  isLabPathwayLesson,
+  type LessonPathwayProgress,
+  type PathwayStage,
+  type PathwayStoreState,
+} from './pathwayState';
 import { computeCompletionPercent, type LabKey } from './studentReport';
 import type { Lang } from './tutorScience';
 
@@ -59,6 +66,23 @@ export function getHomeSectionAssetUrl(relPath: string): string {
   return `${getHomeBaseUrl()}${relPath.replace(/^\/+/, '')}`;
 }
 
+function pickActivePathwayProgress(pathwayStore?: PathwayStoreState): LessonPathwayProgress | null {
+  if (!pathwayStore) return null;
+  const entries = Object.values(pathwayStore.lessons).filter(
+    p => p && isLabPathwayLesson(p.lessonIndex),
+  );
+  if (entries.length === 0) return null;
+  if (
+    pathwayStore.activeLessonIndex !== null &&
+    pathwayStore.lessons[pathwayStore.activeLessonIndex] &&
+    isLabPathwayLesson(pathwayStore.activeLessonIndex)
+  ) {
+    return pathwayStore.lessons[pathwayStore.activeLessonIndex];
+  }
+  entries.sort((a, b) => b.updatedAt - a.updatedAt);
+  return entries[0];
+}
+
 export function computeHomeJourneyState(params: {
   done: number[];
   savedPages: Record<number, number>;
@@ -67,6 +91,7 @@ export function computeHomeJourneyState(params: {
   completedLabs: LabKey[];
   quizScore: number;
   gamePoints: number;
+  pathwayStore?: PathwayStoreState;
   lang?: Lang;
 }): HomeJourneyState {
   const {
@@ -77,6 +102,7 @@ export function computeHomeJourneyState(params: {
     completedLabs,
     quizScore,
     gamePoints,
+    pathwayStore,
     lang = 'ar',
   } = params;
   const isAr = lang === 'ar';
@@ -94,11 +120,18 @@ export function computeHomeJourneyState(params: {
     lastOpenedLesson.pageIndex >= 0 &&
     lastOpenedLesson.pageIndex < LESSON_BOOKS[lastOpenedLesson.lessonIndex].pages.length;
 
+  const activePathway = pickActivePathwayProgress(pathwayStore);
+  const hasActivePathway =
+    activePathway !== null &&
+    (!completedSet.has(activePathway.lessonIndex) || !activePathway.completedStages.check) &&
+    activePathway.updatedAt >= (lastOpenedLesson?.updatedAt ?? 0);
+
   const hasAnySavedLesson = savedEntries.length > 0;
   const hasPathwayStep = Object.values(completedPathwaySteps).some(Boolean);
 
   const isReturning =
     hasValidLastVisit ||
+    hasActivePathway ||
     hasAnySavedLesson ||
     completedLessons.length > 0 ||
     hasPathwayStep ||
@@ -125,6 +158,61 @@ export function computeHomeJourneyState(params: {
   }
 
   const baseCompletion = computeCompletionPercent(completedLessons, completedLabs, quizScore);
+
+  // Active 3-Stage Pathway Resume (Learn / Try / Check) -> "كمّل من وين وقفت"
+  if (hasActivePathway && activePathway) {
+    const book = getLocalizedLessonBook(activePathway.lessonIndex, lang);
+    const pathway = LESSON_PATHWAYS[activePathway.lessonIndex];
+    const stage: PathwayStage = activePathway.currentStage;
+    const stageLabel = getStageLabel(stage, lang);
+    const savedLearnPage = Math.max(
+      0,
+      Math.min(book.pages.length - 1, activePathway.learnPage ?? savedPages[activePathway.lessonIndex] ?? 0),
+    );
+    const pageMeta = book.pages[savedLearnPage] ?? book.pages[0];
+    const completedCount = (['learn', 'try', 'check'] as const).filter(
+      s => activePathway.completedStages[s],
+    ).length;
+
+    let resumeTarget: HomeResumeTarget;
+    let nextSubtitle: string;
+
+    if (stage === 'try') {
+      resumeTarget = { type: 'pathway', lessonIndex: activePathway.lessonIndex, stepIdx: 0 };
+      nextSubtitle = isAr
+        ? `المرحلة الحالية: ${stageLabel} (${pathway?.steps[0]?.titleAr || 'المختبر الافتراضي'})`
+        : `Current Stage: ${stageLabel} (${pathway?.steps[0]?.titleEn || 'Virtual Lab'})`;
+    } else if (stage === 'check') {
+      const quizStepIdx = Math.max(0, (pathway?.steps.length ?? 2) - 1);
+      resumeTarget = { type: 'pathway', lessonIndex: activePathway.lessonIndex, stepIdx: quizStepIdx };
+      nextSubtitle = isAr
+        ? `المرحلة الحالية: ${stageLabel}`
+        : `Current Stage: ${stageLabel}`;
+    } else {
+      resumeTarget = { type: 'lesson', lessonIndex: activePathway.lessonIndex, pageIndex: savedLearnPage };
+      nextSubtitle = isAr
+        ? `المرحلة الحالية: ${stageLabel} · ${pageMeta.shortLabel} (صفحة ${savedLearnPage + 1} من ${book.pages.length})`
+        : `Current Stage: ${stageLabel} · ${pageMeta.shortLabel} (Page ${savedLearnPage + 1} of ${book.pages.length})`;
+    }
+
+    const stageFraction = Math.max(
+      12,
+      Math.round(((completedCount + (stage === 'try' ? 0.5 : stage === 'check' ? 0.8 : 0.25)) / 3) * 18),
+    );
+
+    return {
+      isReturning: true,
+      ctaLabel: isAr ? 'كمّل من وين وقفت' : 'Continue Where You Left Off',
+      currentLessonIndex: activePathway.lessonIndex,
+      lastOpenedLessonIndex: activePathway.lessonIndex,
+      completedLessons,
+      nextTitle: book.title,
+      nextSubtitle,
+      progressPercent: Math.max(baseCompletion, stageFraction),
+      resumeTarget,
+    };
+  }
+
   const incompleteIndices = LESSON_BOOKS.map(b => b.index).filter(i => !completedSet.has(i));
 
   let targetLessonIndex: number | null = hasValidLastVisit ? lastOpenedLesson!.lessonIndex : null;
