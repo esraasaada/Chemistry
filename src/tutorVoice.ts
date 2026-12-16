@@ -15,7 +15,7 @@ const browser: (Window & {
   webkitSpeechRecognition?: new () => Recognition;
 }) | undefined = typeof window !== 'undefined' ? window : undefined;
 
-export type VoiceAvailability = 'ready' | 'no-arabic' | 'unsupported';
+export type VoiceAvailability = 'ready' | 'no-arabic' | 'no-english' | 'unsupported';
 export type SpeechStatus = 'idle' | 'loading' | 'listening' | 'speaking' | 'paused';
 export type AudioSource = 'mp3' | 'speech-fallback' | 'server-tts' | null;
 
@@ -139,14 +139,60 @@ export function pickArabicVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesis
   return getArabicVoices(voices)[0];
 }
 
+export function prepareEnglishSpeech(raw: string): string {
+  return raw
+    .replace(/[✓✗•·]/g, ' ')
+    .replace(/→/g, ' yields ')
+    .replace(/⇌/g, ' is in equilibrium with ')
+    .replace(/≈/g, ' approximately equals ')
+    .replace(/H₃O⁺|H3O\+/g, 'hydronium ion')
+    .replace(/OH⁻|OH-/g, 'hydroxide ion')
+    .replace(/NH₄⁺|NH4\+/g, 'ammonium ion')
+    .replace(/H₂O|H2O/g, 'water')
+    .replace(/(\d+)\s*°\s*(?:C|م)/gi, '$1 degrees Celsius')
+    .replace(/mol\/L/gi, 'moles per liter')
+    .replace(/\bmL\b/g, 'milliliters')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function isEnglishVoice(v: SpeechSynthesisVoice): boolean {
+  const lang = (v.lang || '').toLowerCase().replace(/_/g, '-');
+  return lang === 'en' || lang.startsWith('en-');
+}
+
+export function getEnglishVoices(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice[] {
+  const english = voices.filter(isEnglishVoice);
+  const preferredLocales = ['en-us', 'en-gb', 'en-au', 'en-ca', 'en'];
+  return [...english].sort((a, b) => {
+    const la = (a.lang || '').toLowerCase().replace(/_/g, '-');
+    const lb = (b.lang || '').toLowerCase().replace(/_/g, '-');
+    const ia = preferredLocales.indexOf(la);
+    const ib = preferredLocales.indexOf(lb);
+    const ra = ia === -1 ? 99 : ia;
+    const rb = ib === -1 ? 99 : ib;
+    if (ra !== rb) return ra - rb;
+    return Number(b.localService) - Number(a.localService);
+  });
+}
+
+export function pickEnglishVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | undefined {
+  return getEnglishVoices(voices)[0];
+}
+
 export const NO_ARABIC_VOICE_MESSAGE =
   'لا يتوفر صوت عربي للقراءة على هذا الجهاز أو المتصفح حالياً. يمكنك قراءة النص الظاهر أمامك بشكل طبيعي.';
+
+export const NO_ENGLISH_VOICE_MESSAGE =
+  'No English speech synthesis voice is available in this browser right now. The full English script is shown on screen.';
 
 export const NO_SYNTHESIS_MESSAGE =
   'المتصفح الحالي لا يدعم ميزة القراءة الصوتية. النص الكامل متاح أمامك للقراءة.';
 
-const PLAYBACK_FAILED_MESSAGE =
+const PLAYBACK_FAILED_MESSAGE_AR =
   'تعذّر إخراج الصوت من المتصفح حالياً (ملف MP3 غير مرفق بعد ولم يتمكن المتصفح من تشغيل النطق). النص الكامل متاح أمامك للقراءة.';
+const PLAYBACK_FAILED_MESSAGE_EN =
+  'Audio playback is currently unavailable in this browser (the English MP3 is not attached yet and browser speech could not start). The full text remains visible to read.';
 
 export const SERVER_TTS_ENDPOINT =
   (typeof import.meta !== 'undefined' && (import.meta.env?.VITE_TTS_ENDPOINT as string | undefined)) || '';
@@ -211,6 +257,7 @@ function detectVoiceStatus(lang: Lang): VoiceAvailability {
   if (!hasSynthesis || !synth) return 'unsupported';
   const voices = synth.getVoices();
   if (lang === 'ar' && voices.length > 0 && !pickArabicVoice(voices)) return 'no-arabic';
+  if (lang === 'en' && voices.length > 0 && !pickEnglishVoice(voices)) return 'no-english';
   return 'ready';
 }
 
@@ -248,15 +295,28 @@ function refreshVoices(lang: Lang = 'ar') {
       return;
     }
   }
+  if (lang === 'en' && voices.length > 0) {
+    const english = pickEnglishVoice(voices);
+    if (!english) {
+      setShared({
+        voiceStatus: 'no-english',
+        voiceNotice: shared.voiceNotice || NO_ENGLISH_VOICE_MESSAGE,
+      });
+      return;
+    }
+  }
   setShared({
     voiceStatus: 'ready',
-    voiceNotice: shared.voiceNotice === NO_ARABIC_VOICE_MESSAGE ? '' : shared.voiceNotice,
+    voiceNotice:
+      shared.voiceNotice === NO_ARABIC_VOICE_MESSAGE || shared.voiceNotice === NO_ENGLISH_VOICE_MESSAGE
+        ? ''
+        : shared.voiceNotice,
   });
 }
 
 if (synth && typeof synth.addEventListener === 'function') {
   synth.addEventListener('voiceschanged', () => {
-    refreshVoices('ar');
+    refreshVoices(lastAction?.lang || 'ar');
   });
 }
 
@@ -360,6 +420,18 @@ function runSpeechSynthesis(
     return;
   }
 
+  if (locale === 'en' && voices.length > 0 && !pickEnglishVoice(voices)) {
+    setShared({
+      failed: true,
+      voiceStatus: 'no-english',
+      voiceNotice: extraNotice || NO_ENGLISH_VOICE_MESSAGE,
+      status: 'idle',
+      activeId: null,
+      source: null,
+    });
+    return;
+  }
+
   currentHighlight = highlight;
   setShared({
     failed: false,
@@ -370,7 +442,7 @@ function runSpeechSynthesis(
 
   const preparedQueue: { text: string; partIndex: number }[] = [];
   parts.forEach((rawPart, partIndex) => {
-    const formatted = locale === 'ar' ? prepareArabicSpeech(rawPart) : rawPart.trim();
+    const formatted = locale === 'ar' ? prepareArabicSpeech(rawPart) : prepareEnglishSpeech(rawPart);
     const chunks = splitSpeechChunks(formatted);
     chunks.forEach(chunk => preparedQueue.push({ text: chunk, partIndex }));
   });
@@ -408,7 +480,7 @@ function runSpeechSynthesis(
     const candidates =
       locale === 'ar'
         ? getArabicVoices(currentVoices)
-        : currentVoices.filter(v => (v.lang || '').toLowerCase().startsWith('en'));
+        : getEnglishVoices(currentVoices);
 
     if (locale === 'ar' && currentVoices.length > 0 && candidates.length === 0) {
       activeUtterance = null;
@@ -460,20 +532,25 @@ function runSpeechSynthesis(
       currentHighlight = undefined;
       const latestVoices = synth!.getVoices();
       const missingArabic = locale === 'ar' && (latestVoices.length === 0 || !pickArabicVoice(latestVoices));
+      const missingEnglish = locale === 'en' && (latestVoices.length === 0 || !pickEnglishVoice(latestVoices));
       setShared({
         status: 'idle',
         activeId: null,
         source: null,
         failed: true,
-        voiceStatus: missingArabic ? 'no-arabic' : 'ready',
+        voiceStatus: missingArabic ? 'no-arabic' : missingEnglish ? 'no-english' : 'ready',
         voiceNotice:
           extraNotice && missingArabic
             ? `${extraNotice} ${NO_ARABIC_VOICE_MESSAGE}`
             : missingArabic
               ? NO_ARABIC_VOICE_MESSAGE
-              : locale === 'ar'
-                ? PLAYBACK_FAILED_MESSAGE
-                : 'Audio playback is unavailable in this browser. Text remains visible to read.',
+              : extraNotice && missingEnglish
+                ? `${extraNotice} ${NO_ENGLISH_VOICE_MESSAGE}`
+                : missingEnglish
+                  ? NO_ENGLISH_VOICE_MESSAGE
+                  : locale === 'ar'
+                    ? PLAYBACK_FAILED_MESSAGE_AR
+                    : PLAYBACK_FAILED_MESSAGE_EN,
       });
     };
 
@@ -570,7 +647,9 @@ export function playAudioClip(
   };
 
   const strictUnavailableNotice =
-    lang === 'ar' ? 'التسجيل غير متاح حاليًا' : 'التسجيل الإنجليزي غير متاح حاليًا';
+    lang === 'ar'
+      ? 'التسجيل الصوتي غير متاح حاليًا.'
+      : 'English recorded MP3 is not attached yet.';
 
   if (typeof Audio === 'undefined') {
     if (strictMp3) {
@@ -599,7 +678,11 @@ export function playAudioClip(
       activeId: null,
       source: null,
       failed: true,
-      voiceNotice: strictMp3 ? strictUnavailableNotice : PLAYBACK_FAILED_MESSAGE,
+      voiceNotice: strictMp3
+        ? strictUnavailableNotice
+        : lang === 'ar'
+          ? PLAYBACK_FAILED_MESSAGE_AR
+          : PLAYBACK_FAILED_MESSAGE_EN,
     });
     return;
   }
@@ -676,7 +759,13 @@ export function playAudioClip(
       );
     }
   } catch {
-    fallback(strictMp3 ? strictUnavailableNotice : PLAYBACK_FAILED_MESSAGE);
+    fallback(
+      strictMp3
+        ? strictUnavailableNotice
+        : lang === 'ar'
+          ? PLAYBACK_FAILED_MESSAGE_AR
+          : PLAYBACK_FAILED_MESSAGE_EN,
+    );
   }
 }
 
@@ -854,7 +943,7 @@ export function useTutorVoice(lang: Lang, enabled: boolean, rate: number) {
   }
 
   const status: SpeechStatus = micStatus === 'listening' ? 'listening' : state.status;
-  const voiceStatus = !hasSynthesis ? 'unsupported' : lang === 'ar' ? state.voiceStatus : 'ready';
+  const voiceStatus = !hasSynthesis ? 'unsupported' : state.voiceStatus;
   const voiceNotice =
     state.voiceNotice ||
     (voiceStatus === 'unsupported'
@@ -863,7 +952,9 @@ export function useTutorVoice(lang: Lang, enabled: boolean, rate: number) {
         : 'Speech synthesis is not supported in this browser.'
       : voiceStatus === 'no-arabic' && lang === 'ar'
         ? NO_ARABIC_VOICE_MESSAGE
-        : '');
+        : voiceStatus === 'no-english' && lang === 'en'
+          ? NO_ENGLISH_VOICE_MESSAGE
+          : '');
 
   return {
     speak,

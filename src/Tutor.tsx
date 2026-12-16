@@ -8,6 +8,7 @@ import { useTutorVoice, SERVER_TTS_ENDPOINT } from './tutorVoice';
 import { LabCharacter } from './LabCharacters';
 import { labGuide, labObservation } from './tutorLab';
 import type { LabSnapshot } from './tutorLab';
+import { ChemText } from './chemFormat';
 import './tutor.css';
 
 type Mode = 'ask' | 'quiz' | 'lesson' | 'lab' | 'settings';
@@ -36,7 +37,9 @@ export function useTutorProfile() {
   return {preferences, setPreferences, progress, setProgress};
 }
 
-export function TutorProgress({progress}: {progress: Progress}) {
+export function TutorProgress({progress, lang = 'ar'}: {progress: Progress; lang?: 'ar' | 'en'}) {
+  const isAr = lang === 'ar';
+  const langIdx = isAr ? 0 : 1;
   const answered = Object.values(progress);
   const correct = answered.filter(q => q.correct).length;
   const mastered = topics.filter((_, topic) => {
@@ -44,14 +47,16 @@ export function TutorProgress({progress}: {progress: Progress}) {
     return questions.filter(q => progress[q.id]?.correct).length >= Math.min(2, questions.length);
   });
   const review = topics.filter((_, topic) => bank.some(q => q.topic === topic && progress[q.id]?.misses >= 2 && !progress[q.id]?.correct));
-  return <section className="tutor-progress">
-    <h2>تقدمي مع المساعد</h2>
+  return <section className="tutor-progress" dir={isAr ? 'rtl' : 'ltr'} lang={lang}>
+    <h2>{isAr ? 'تقدمي مع المساعد' : 'My Tutor Progress'}</h2>
     <div className="tutor-stats">
-      <span><b>{answered.length}</b> أُجيب عنها</span><span><b>{correct}</b> صحيحة</span><span><b>{correct * 10}</b> نقطة</span>
+      <span><b>{answered.length}</b> {isAr ? 'أُجيب عنها' : 'Answered'}</span>
+      <span><b>{correct}</b> {isAr ? 'صحيحة' : 'Correct'}</span>
+      <span><b>{correct * 10}</b> {isAr ? 'نقطة' : 'Points'}</span>
     </div>
-    <p>المفاهيم المتقنة · {mastered.map(t => t.title[0]).join('، ') || '—'}</p>
-    <p>للمراجعة · {review.map(t => t.title[0]).join('، ') || '—'}</p>
-    <p>الإنجازات · {correct >= 8 ? '🏅 مستكشف الكيمياء' : correct >= 3 ? '⭐ بداية موفقة' : '—'}</p>
+    <p>{isAr ? 'المفاهيم المتقنة' : 'Mastered'} · {mastered.map(t => t.title[langIdx]).join(isAr ? '، ' : ', ') || '—'}</p>
+    <p>{isAr ? 'للمراجعة' : 'Needs Review'} · {review.map(t => t.title[langIdx]).join(isAr ? '، ' : ', ') || '—'}</p>
+    <p>{isAr ? 'الإنجازات' : 'Achievements'} · {correct >= 8 ? (isAr ? '🏅 مستكشف الكيمياء' : '🏅 Chemistry Explorer') : correct >= 3 ? (isAr ? '⭐ بداية موفقة' : '⭐ Great Start') : '—'}</p>
   </section>;
 }
 
@@ -349,7 +354,7 @@ export default function Tutor({name, setName, lesson, page, lab, request, naviga
         {mode === 'lesson' && <>
           <h3>{copy(activeTopic.title)}</h3>
           <label>{t('مستوى الشرح','Explanation level')}<select value={advanced ? 'advanced' : 'simple'} onChange={e => {audio.stop();setReading(-1);setFinished(false);setAdvanced(e.target.value === 'advanced');}}><option value="simple">{t('مبسّط','Simple')}</option><option value="advanced">{t('متقدم','Advanced')}</option></select></label>
-          {explanation.map((part,i) => <p key={part} className={reading === i && (audio.status === 'speaking' || audio.status === 'paused') ? 'tutor-reading' : ''}>{part}</p>)}
+          {explanation.map((part,i) => <p key={part} className={reading === i && (audio.status === 'speaking' || audio.status === 'paused') ? 'tutor-reading' : ''}><ChemText text={part} /></p>)}
           <div className="tutor-actions">
             {audio.activeId === 'tutor-lesson' && (audio.status === 'speaking' || audio.status === 'paused') ? <>
               <button type="button" className="tutor-solid" onClick={audio.pause}>
@@ -372,7 +377,7 @@ export default function Tutor({name, setName, lesson, page, lab, request, naviga
           {!question ? <button className="tutor-solid" onClick={() => nextQuestion()}>{t('ابدأ السؤال','Start question')}</button> : <>
             <div className="tutor-context">{copy(question.type)} · DOK {question.level} · {copy(topics[question.topic].title)}</div>
             {question.level !== level && <small>{t('هذا أقرب مستوى متاح في بنك هذا الموضوع.','This is the closest available level for this topic.')}</small>}
-            <h3>{copy(question.prompt)}</h3>
+            <h3><ChemText text={copy(question.prompt)} /></h3>
             <div className="tutor-reply-actions">
               {audio.activeId === 'tutor-quiz-q' && (audio.status === 'speaking' || audio.status === 'paused') ? <>
                 <button type="button" className="tutor-listen-btn active" onClick={audio.pause}>
@@ -386,7 +391,7 @@ export default function Tutor({name, setName, lesson, page, lab, request, naviga
               )}
             </div>
             {!resolved && <div className="tutor-actions">
-              {question.choices?.map(choice => <button key={choice[0]} onClick={() => grade(copy(choice))}>{copy(choice)}</button>)}
+              {question.choices?.map(choice => <button key={choice[0]} onClick={() => grade(copy(choice))}><ChemText text={copy(choice)} /></button>)}
               <button onClick={() => reply(copy(question.hint))}>{t('تلميح','Hint')}</button>
             </div>}
           </>}
@@ -464,7 +469,7 @@ export default function Tutor({name, setName, lesson, page, lab, request, naviga
             const isThisActive = audio.activeId === msgId && (audio.status === 'speaking' || audio.status === 'paused');
             return (
               <div className={`tutor-msg ${message.role}`} key={i}>
-                <div className={`tutor-bubble ${message.role}`}><span dir="auto">{message.text}</span></div>
+                <div className={`tutor-bubble ${message.role}`}><span dir="auto"><ChemText text={message.text} /></span></div>
                 {message.role === 'tutor' && (
                   <div className="tutor-reply-actions">
                     {!isThisActive ? (

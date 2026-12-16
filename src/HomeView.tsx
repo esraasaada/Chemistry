@@ -2,8 +2,10 @@ import React, { useMemo, useState } from 'react';
 import {
   ArrowDown,
   ArrowLeft,
+  ArrowRight,
   Check,
   ChevronLeft,
+  ChevronRight,
   Pause,
   Play,
   RotateCcw,
@@ -11,16 +13,19 @@ import {
   Volume2,
 } from 'lucide-react';
 import {
-  LESSON_BOOKS,
+  getAllLocalizedLessonBooks,
+  getLocalizedLessonBook,
   loadCompletedPathwaySteps,
   loadLastOpenedLesson,
   loadSavedLessonPages,
 } from './lessonsData';
+import { getWelcomeAudioText } from './audioManifest';
 import { LessonCoverMedia } from './LessonsBook';
 import { LabCharacter } from './LabCharacters';
 import { readCompletedLabs } from './studentReport';
 import {
   HOME_MAP_SHORT_TITLES,
+  HOME_MAP_SHORT_TITLES_EN,
   computeHomeJourneyState,
   getHomeLabSceneUrl,
   getHomeSectionAssetUrl,
@@ -52,34 +57,46 @@ interface HomeViewProps {
 
 const QUICK_ACCESS_CARDS: {
   page: 'المختبر' | 'الألعاب' | 'الاختبارات';
-  title: string;
-  subtitle: string;
+  titleAr: string;
+  titleEn: string;
+  subtitleAr: string;
+  subtitleEn: string;
   imagePath: string;
-  imageAlt: string;
+  imageAltAr: string;
+  imageAltEn: string;
   tone: 'lab' | 'games' | 'quiz';
 }[] = [
   {
     page: 'المختبر',
-    title: 'المختبر الافتراضي',
-    subtitle: 'قِس الرقم الهيدروجيني وجرّب التعادل والمعايرة بأمان',
+    titleAr: 'المختبر الافتراضي',
+    titleEn: 'Virtual Lab',
+    subtitleAr: 'قِس الرقم الهيدروجيني وجرّب التعادل والمعايرة بأمان',
+    subtitleEn: 'Measure pH and experiment safely with neutralization & titration',
     imagePath: 'images/quizzes/q1-ph-meter.webp',
-    imageAlt: 'جهاز قياس الرقم الهيدروجيني الرقمي داخل كأس زجاجي في المختبر',
+    imageAltAr: 'جهاز قياس الرقم الهيدروجيني الرقمي داخل كأس زجاجي في المختبر',
+    imageAltEn: 'Digital pH meter inside a glass laboratory beaker',
     tone: 'lab',
   },
   {
     page: 'الألعاب',
-    title: 'الألعاب',
-    subtitle: 'تحديات تفاعلية في التصنيف والكواشف ومعادلات التعادل',
+    titleAr: 'الألعاب',
+    titleEn: 'Games',
+    subtitleAr: 'تحديات تفاعلية في التصنيف والكواشف ومعادلات التعادل',
+    subtitleEn: 'Interactive challenges on sorting, indicators & neutralization equations',
     imagePath: 'images/games/ph-challenge.webp',
-    imageAlt: 'طالبة مختبر أمام مقياس الرقم الهيدروجيني الملون وأنابيب الاختبار',
+    imageAltAr: 'طالبة مختبر أمام مقياس الرقم الهيدروجيني الملون وأنابيب الاختبار',
+    imageAltEn: 'Lab student in front of a colorful pH scale and test tubes',
     tone: 'games',
   },
   {
     page: 'الاختبارات',
-    title: 'الاختبارات',
-    subtitle: 'أسئلة مصوّرة تفاعلية وتقويم فوري للفهم العلمي',
+    titleAr: 'الاختبارات',
+    titleEn: 'Quizzes',
+    subtitleAr: 'أسئلة مصوّرة تفاعلية وتقويم فوري للفهم العلمي',
+    subtitleEn: 'Visual interactive questions with instant scientific feedback',
     imagePath: 'images/quizzes/q7-titration-burette.webp',
-    imageAlt: 'سحاحة معايرة فوق دورق مخروطي وردي اللون على منصة المختبر',
+    imageAltAr: 'سحاحة معايرة فوق دورق مخروطي وردي اللون على منصة المختبر',
+    imageAltEn: 'Titration burette suspended above a pink conical flask on a lab bench',
     tone: 'quiz',
   },
 ];
@@ -105,6 +122,7 @@ export function HomeView({
   refreshKey = 0,
 }: HomeViewProps) {
   const [sceneFailed, setSceneFailed] = useState(false);
+  const isAr = appLang === 'ar';
 
   const journey = useMemo(() => {
     const savedPages = loadSavedLessonPages();
@@ -119,15 +137,19 @@ export function HomeView({
       completedLabs,
       quizScore,
       gamePoints,
+      lang: appLang,
     });
-  }, [done, quizScore, gamePoints, refreshKey]);
+  }, [done, quizScore, gamePoints, refreshKey, appLang]);
 
-  const currentBook = LESSON_BOOKS[journey.currentLessonIndex] || LESSON_BOOKS[0];
+  const books = useMemo(() => getAllLocalizedLessonBooks(appLang), [appLang]);
+  const currentBook = getLocalizedLessonBook(journey.currentLessonIndex, appLang);
   const cleanName = studentName.trim();
+  const shortTitles = isAr ? HOME_MAP_SHORT_TITLES : HOME_MAP_SHORT_TITLES_EN;
+  const welcomeTranscript = getWelcomeAudioText(appLang);
 
   return (
-    <div className="home-redesign" dir="rtl" lang="ar">
-      {/* 1. Welcome Hero Section (Right: Title & Controls, Left: Standalone Cartoon Lab Scene) */}
+    <div className="home-redesign" dir={isAr ? 'rtl' : 'ltr'} lang={appLang}>
+      {/* 1. Welcome Hero Section */}
       <section className="home-hero" aria-labelledby="home-hero-title">
         <div className="home-hero-ambient" aria-hidden="true">
           <span className="home-ambient-chip chip-1">pH</span>
@@ -136,18 +158,26 @@ export function HomeView({
         </div>
 
         <div className="home-hero-grid">
-          {/* Right Column in RTL (First in DOM so mobile places Title + CTA above illustration) */}
           <div className="home-hero-copy">
             {cleanName && (
               <p className="home-greeting-line">
-                مرحبًا يا <strong>{cleanName}</strong>، مستعد لاكتشاف الكيمياء اليوم؟
+                {isAr ? (
+                  <>
+                    مرحبًا يا <strong>{cleanName}</strong>، مستعد لاكتشاف الكيمياء اليوم؟
+                  </>
+                ) : (
+                  <>
+                    Welcome <strong>{cleanName}</strong>, ready to explore chemistry today?
+                  </>
+                )}
               </p>
             )}
 
-            <h1 id="home-hero-title">عالم الحموض والقواعد</h1>
-            <p className="home-hero-subtitle">تعلّم الكيمياء بالتجربة والاستكشاف</p>
+            <h1 id="home-hero-title">{isAr ? 'عالم الحموض والقواعد' : 'World of Acids & Bases'}</h1>
+            <p className="home-hero-subtitle">
+              {isAr ? 'تعلّم الكيمياء بالتجربة والاستكشاف' : 'Learn Chemistry Through Experiment & Discovery'}
+            </p>
 
-            {/* Main Journey Button + Welcome Audio Trigger */}
             <div className="home-hero-cta-row">
               <button
                 type="button"
@@ -155,7 +185,7 @@ export function HomeView({
                 onClick={() => onExecuteResume(journey.resumeTarget)}
               >
                 <span>{journey.ctaLabel}</span>
-                <ArrowLeft size={19} aria-hidden="true" />
+                {isAr ? <ArrowLeft size={19} aria-hidden="true" /> : <ArrowRight size={19} aria-hidden="true" />}
               </button>
 
               {!isWelcomeAudioActive ? (
@@ -165,7 +195,7 @@ export function HomeView({
                   onClick={onPlayWelcomeAudio}
                 >
                   <Volume2 size={18} aria-hidden="true" />
-                  <span>استمع للترحيب</span>
+                  <span>{isAr ? 'استمع للترحيب' : 'Listen to Welcome'}</span>
                 </button>
               ) : (
                 <div className="home-audio-controls">
@@ -177,34 +207,34 @@ export function HomeView({
                     {welcomeAudioStatus === 'paused' ? (
                       <>
                         <Play size={16} aria-hidden="true" />
-                        <span>استئناف</span>
+                        <span>{isAr ? 'استئناف' : 'Resume'}</span>
                       </>
                     ) : (
                       <>
                         <Pause size={16} aria-hidden="true" />
-                        <span>إيقاف مؤقت</span>
+                        <span>{isAr ? 'إيقاف مؤقت' : 'Pause'}</span>
                       </>
                     )}
                   </button>
                   <button type="button" className="home-audio-mini-btn" onClick={onStopWelcomeAudio}>
                     <Square size={14} aria-hidden="true" />
-                    <span>إيقاف</span>
+                    <span>{isAr ? 'إيقاف' : 'Stop'}</span>
                   </button>
                   <button type="button" className="home-audio-mini-btn" onClick={onPlayWelcomeAudio}>
                     <RotateCcw size={14} aria-hidden="true" />
-                    <span>إعادة</span>
+                    <span>{isAr ? 'إعادة' : 'Replay'}</span>
                   </button>
                 </div>
               )}
             </div>
 
             {welcomeVoiceTried && welcomeAudioSource !== 'mp3' && welcomeVoiceNotice && (
-              <p className="voice-notice-inline" role="status">
-                {welcomeVoiceNotice}
-              </p>
+              <div className="voice-notice-inline" role="status">
+                <div>{welcomeVoiceNotice}</div>
+                {!isAr && <div style={{ marginTop: 6, fontWeight: 600 }}>{welcomeTranscript}</div>}
+              </div>
             )}
 
-            {/* Returning Student Card: Next Lesson / Activity + Actual Progress */}
             {journey.isReturning && (
               <button
                 type="button"
@@ -213,7 +243,7 @@ export function HomeView({
                 aria-label={`${journey.ctaLabel}: ${journey.nextTitle}`}
               >
                 <div className="home-resume-thumb">
-                  <LessonCoverMedia book={currentBook} />
+                  <LessonCoverMedia book={currentBook} lang={appLang} />
                 </div>
                 <div className="home-resume-body">
                   <strong>{journey.nextTitle}</strong>
@@ -234,28 +264,34 @@ export function HomeView({
               </button>
             )}
 
-            {/* Single Optional Student Name Field + Teacher Credit */}
             <div className="home-meta-footer">
               <div className="home-name-field">
-                <label htmlFor="home-student-name">اسم الطالب (اختياري)</label>
+                <label htmlFor="home-student-name">
+                  {isAr ? 'اسم الطالب (اختياري)' : 'Student Name (Optional)'}
+                </label>
                 <input
                   id="home-student-name"
                   autoComplete="given-name"
-                  placeholder="اكتب اسمك ليظهر في رحلتك وشهادتك"
+                  placeholder={isAr ? 'اكتب اسمك ليظهر في رحلتك وشهادتك' : 'Enter your name for your journey & certificate'}
                   value={studentName}
                   onChange={e => onChangeStudentName(e.target.value)}
                 />
               </div>
-              <p className="home-author-credit">إعداد المعلم: عمر فرج الله</p>
+              <p className="home-author-credit">
+                {isAr ? 'إعداد المعلم: عمر فرج الله' : 'Prepared by Teacher: Omar Farajallah'}
+              </p>
             </div>
           </div>
 
-          {/* Left Column in RTL: Independent 3D Cartoon Laboratory Scene */}
           <div className="home-hero-scene-wrap">
             {!sceneFailed ? (
               <img
                 src={getHomeLabSceneUrl()}
-                alt="طالب وطالبة محجبة يرتديان المعاطف البيضاء والنظارات الواقية والقفازات داخل مختبر كيمياء مضيء مع أدوات مختبر ومحاليل ملونة"
+                alt={
+                  isAr
+                    ? 'طالب وطالبة محجبة يرتديان المعاطف البيضاء والنظارات الواقية والقفازات داخل مختبر كيمياء مضيء مع أدوات مختبر ومحاليل ملونة'
+                    : 'Students wearing white lab coats, safety goggles, and gloves inside a bright chemistry laboratory with glassware and colorful solutions'
+                }
                 className="home-hero-scene-img"
                 width={1200}
                 height={896}
@@ -271,22 +307,22 @@ export function HomeView({
         </div>
       </section>
 
-      {/* 2. 8-Lesson Learning Journey Map (RTL 2 Rows on Desktop, Vertical Path on Mobile) */}
+      {/* 2. 8-Lesson Learning Journey Map */}
       <section className="home-journey-section" aria-labelledby="home-journey-heading">
         <div className="home-section-heading">
           <span className="home-heading-rule" aria-hidden="true" />
-          <h2 id="home-journey-heading">رحلتك في الكيمياء</h2>
+          <h2 id="home-journey-heading">{isAr ? 'رحلتك في الكيمياء' : 'Your Chemistry Journey'}</h2>
           <span className="home-heading-rule" aria-hidden="true" />
         </div>
 
         <div className="home-journey-grid">
-          {LESSON_BOOKS.map((book, idx) => {
+          {books.map((book, idx) => {
             const isCompleted = journey.completedLessons.includes(book.index);
             const isLastOpened = journey.lastOpenedLessonIndex === book.index;
             const isCurrent = isLastOpened || (!isCompleted && journey.currentLessonIndex === book.index);
-            const shortTitle = HOME_MAP_SHORT_TITLES[book.index] || book.title;
+            const shortTitle = shortTitles[book.index] || book.title;
             const showDesktopArrow = idx % 4 !== 3;
-            const showMobileArrow = idx < LESSON_BOOKS.length - 1;
+            const showMobileArrow = idx < books.length - 1;
 
             return (
               <div key={book.slug} className="home-journey-cell">
@@ -303,21 +339,31 @@ export function HomeView({
                   aria-current={isCurrent ? 'step' : undefined}
                 >
                   <div className="home-node-thumb">
-                    <LessonCoverMedia book={book} />
+                    <LessonCoverMedia book={book} lang={appLang} />
                   </div>
 
                   <div className="home-node-text">
                     <span className="home-node-title">{shortTitle}</span>
                     <span className="home-node-state">
                       {isCompleted && isLastOpened
-                        ? '✓ مكتمل · آخر درس مفتوح'
+                        ? isAr
+                          ? '✓ مكتمل · آخر درس مفتوح'
+                          : '✓ Done · Last opened'
                         : isCompleted
-                          ? '✓ مكتمل'
+                          ? isAr
+                            ? '✓ مكتمل'
+                            : '✓ Completed'
                           : isLastOpened
-                            ? 'آخر درس مفتوح'
+                            ? isAr
+                              ? 'آخر درس مفتوح'
+                              : 'Last opened'
                             : isCurrent
-                              ? 'المحطة الحالية'
-                              : `الدرس ${book.index + 1}`}
+                              ? isAr
+                                ? 'المحطة الحالية'
+                                : 'Current stop'
+                              : isAr
+                                ? `الدرس ${book.index + 1}`
+                                : `Lesson ${book.index + 1}`}
                     </span>
                   </div>
 
@@ -333,7 +379,11 @@ export function HomeView({
                     className={`home-node-connector${showDesktopArrow ? '' : ' mobile-only'}`}
                     aria-hidden="true"
                   >
-                    <ArrowLeft size={15} className="conn-desktop" />
+                    {isAr ? (
+                      <ArrowLeft size={15} className="conn-desktop" />
+                    ) : (
+                      <ArrowRight size={15} className="conn-desktop" />
+                    )}
                     <ArrowDown size={15} className="conn-mobile" />
                   </span>
                 )}
@@ -343,8 +393,8 @@ export function HomeView({
         </div>
       </section>
 
-      {/* 3. Quick Access Strip (Virtual Lab, Games, Quizzes) */}
-      <section className="home-quick-section" aria-label="الوصول السريع للأقسام">
+      {/* 3. Quick Access Strip */}
+      <section className="home-quick-section" aria-label={isAr ? 'الوصول السريع للأقسام' : 'Quick Access Sections'}>
         <div className="home-quick-grid">
           {QUICK_ACCESS_CARDS.map(card => (
             <button
@@ -354,18 +404,18 @@ export function HomeView({
               onClick={() => onNavigateSection(card.page)}
             >
               <div className="home-quick-copy">
-                <h3>{card.title}</h3>
-                <p>{card.subtitle}</p>
+                <h3>{isAr ? card.titleAr : card.titleEn}</h3>
+                <p>{isAr ? card.subtitleAr : card.subtitleEn}</p>
               </div>
               <div className="home-quick-media">
                 <img
                   src={getHomeSectionAssetUrl(card.imagePath)}
-                  alt={card.imageAlt}
+                  alt={isAr ? card.imageAltAr : card.imageAltEn}
                   referrerPolicy="no-referrer"
                 />
               </div>
               <span className="home-quick-go" aria-hidden="true">
-                <ChevronLeft size={18} />
+                {isAr ? <ChevronLeft size={18} /> : <ChevronRight size={18} />}
               </span>
             </button>
           ))}

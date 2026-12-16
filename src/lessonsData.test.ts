@@ -5,6 +5,7 @@ import { LESSON_FOCUS_QUIZZES } from './quizData';
 import {
   LESSON_BOOKS,
   LESSON_PATHWAYS,
+  getAllLocalizedLessonBooks,
   getLessonCoverUrl,
   loadCompletedPathwaySteps,
   loadSavedLessonPages,
@@ -112,6 +113,24 @@ describe('digital chemistry textbook structure', () => {
     if (typeof localStorage !== 'undefined') {
       expect(loadCompletedPathwaySteps()['0:0']).toBe(true);
     }
+  });
+
+  it('provides full English lesson books and English pathway action labels for all 8 lessons', () => {
+    const enBooks = getAllLocalizedLessonBooks('en');
+    expect(enBooks).toHaveLength(8);
+    enBooks.forEach((book, idx) => {
+      expect(book.index).toBe(idx);
+      expect(book.title.length).toBeGreaterThan(3);
+      expect(book.pages).toHaveLength(5);
+      expect(book.pages[0].kind).toBe('cover');
+      expect(book.pages[4].kind).toBe('summary');
+      expect(book.pages[4].checkQuestion?.options).toHaveLength(3);
+    });
+
+    LESSON_PATHWAYS.forEach(pathway => {
+      expect(pathway.nextButtonLabelEn.length).toBeGreaterThan(3);
+      expect(pathway.nextSummaryEn.length).toBeGreaterThan(3);
+    });
   });
 });
 

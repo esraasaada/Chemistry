@@ -169,4 +169,34 @@ describe('homeJourney state and assets', () => {
     expect(getHomeLabSceneUrl().endsWith('/images/home/hero-lab-scene.webp')).toBe(true);
     expect(getHomeSectionAssetUrl('images/quizzes/q1-ph-meter.webp').endsWith('/images/quizzes/q1-ph-meter.webp')).toBe(true);
   });
+
+  it('localizes journey titles, CTAs, and resume progress cleanly in English mode', () => {
+    const freshEn = computeHomeJourneyState({
+      done: [],
+      savedPages: {},
+      lastOpenedLesson: null,
+      completedPathwaySteps: {},
+      completedLabs: [],
+      quizScore: 0,
+      gamePoints: 0,
+      lang: 'en',
+    });
+    expect(freshEn.ctaLabel).toBe('Start Your Journey');
+    expect(freshEn.nextTitle).toBe('Introduction to Acids and Bases');
+
+    const returningEn = computeHomeJourneyState({
+      done: [0],
+      savedPages: { 2: 3 },
+      lastOpenedLesson: { lessonIndex: 2, pageIndex: 3, updatedAt: Date.now() },
+      completedPathwaySteps: {},
+      completedLabs: [],
+      quizScore: 0,
+      gamePoints: 0,
+      lang: 'en',
+    });
+    expect(returningEn.isReturning).toBe(true);
+    expect(returningEn.ctaLabel).toBe('Continue Your Journey');
+    expect(returningEn.nextTitle).toBe('The pH Scale');
+    expect(returningEn.nextSubtitle).toContain('Page 4 of 5');
+  });
 });

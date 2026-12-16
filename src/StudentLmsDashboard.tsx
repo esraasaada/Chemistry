@@ -46,7 +46,7 @@ import {
 } from 'recharts';
 import { Certificate } from './Certificate';
 import { LAB_COVERS, getLabCoverUrl } from './labCovers';
-import { LESSON_BOOKS, loadSavedLessonPages } from './lessonsData';
+import { getAllLocalizedLessonBooks, getLocalizedLessonBook, loadSavedLessonPages } from './lessonsData';
 import { LmsCalendar } from './LmsCalendar';
 import { STUDENT_HERO_IMAGE, getStudentAvatarSrc } from './lmsAssets';
 import {
@@ -184,6 +184,7 @@ export function StudentLmsDashboard({
   onAskTutor,
 }: Props) {
   const isAr = lang === 'ar';
+  const localizedBooks = useMemo(() => getAllLocalizedLessonBooks(lang), [lang]);
   const [section, setSection] = useState<StudentSectionId>('overview');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [fontScale, setFontScale] = useState<'scale-100' | 'scale-115' | 'scale-125'>('scale-100');
@@ -566,7 +567,7 @@ export function StudentLmsDashboard({
         setCelebrationTitle(isAr ? '🎉 أحسنت! تم تسليم واجبك بنجاح (+40 XP)' : '🎉 Assignment Submitted (+40 XP)');
       }
     } catch (err) {
-      showToastMsg(err instanceof Error ? err.message : 'تعذر الحفظ');
+      showToastMsg(err instanceof Error ? err.message : isAr ? 'تعذر الحفظ' : 'Could not save');
     }
   }
 
@@ -609,7 +610,7 @@ export function StudentLmsDashboard({
         setCelebrationTitle(isAr ? '🌟 أداء متميز في الاختبار!' : '🌟 Excellent Quiz Score!');
       }
     } catch (err) {
-      showToastMsg(err instanceof Error ? err.message : 'تعذر إرسال الاختبار');
+      showToastMsg(err instanceof Error ? err.message : isAr ? 'تعذر إرسال الاختبار' : 'Could not submit quiz');
       setRunningQuiz(null);
     }
   }
@@ -695,7 +696,12 @@ export function StudentLmsDashboard({
           xp: currGam.xp + 30,
           dailyChallengesDone: { ...currGam.dailyChallengesDone, [key]: true },
           history: [
-            { id: `dc-${key}`, title: 'إكمال تحدي اليوم الكيميائي (+30 XP)', xp: 30, date: new Date().toISOString() },
+            {
+              id: `dc-${key}`,
+              title: isAr ? 'إكمال تحدي اليوم الكيميائي (+30 XP)' : 'Completed Daily Chemistry Challenge (+30 XP)',
+              xp: 30,
+              date: new Date().toISOString(),
+            },
             ...currGam.history,
           ].slice(0, 40),
         };
@@ -1013,15 +1019,18 @@ export function StudentLmsDashboard({
                   </div>
                   <div className="lms-next-steps-list">
                     <button type="button" className="lms-next-step-btn" onClick={() => {
-                      const nextIdx = LESSON_BOOKS.findIndex(b => !done.includes(b.index));
+                      const nextIdx = localizedBooks.findIndex(b => !done.includes(b.index));
                       onOpenLesson(nextIdx >= 0 ? nextIdx : 0, savedLessonPages[nextIdx >= 0 ? nextIdx : 0] ?? 0);
                     }}>
                       <Play size={16} />
                       <span>
                         {done.length < 8
-                          ? isAr
-                            ? `متابعة الدرس: ${LESSON_BOOKS[LESSON_BOOKS.findIndex(b => !done.includes(b.index))]?.title}`
-                            : 'Continue Next Lesson'
+                          ? (() => {
+                              const nextBook = localizedBooks.find(b => !done.includes(b.index));
+                              return isAr
+                                ? `متابعة الدرس: ${nextBook?.title || ''}`
+                                : `Continue Next Lesson: ${nextBook?.title || ''}`;
+                            })()
                           : isAr
                             ? 'مراجعة الدروس الثمانية المكتملة'
                             : 'Review All 8 Lessons'}
@@ -1084,7 +1093,7 @@ export function StudentLmsDashboard({
                         <article key={act.id} className={`lms-activity-item ${completed ? 'done' : ''}`}>
                           <div className="lms-act-top">
                             <span className="lms-lesson-chip">
-                              {LESSON_BOOKS[act.lessonIndex]?.title || `#${act.lessonIndex + 1}`}
+                              {getLocalizedLessonBook(act.lessonIndex, lang)?.title || `#${act.lessonIndex + 1}`}
                             </span>
                             {completed && <span className="lms-status-pill green">{isAr ? 'مكتمل ✓' : 'Done ✓'}</span>}
                           </div>
@@ -1111,7 +1120,7 @@ export function StudentLmsDashboard({
               )}
 
               <div className="lms-lessons-cards-grid">
-                {LESSON_BOOKS.map(book => {
+                {localizedBooks.map(book => {
                   const isDone = done.includes(book.index);
                   const savedPage = savedLessonPages[book.index] ?? 0;
                   const pct = isDone ? 100 : Math.round(((savedPage + 1) / Math.max(1, book.pages.length)) * 100);
@@ -1190,13 +1199,13 @@ export function StudentLmsDashboard({
                     {filteredAssignments.map(asg => {
                       const sub = store.submissions.find(s => s.assignmentId === asg.id && s.studentId === activeStudent.id);
                       const status = resolveStudentAssignmentStatus(asg, sub);
-                      const statusLabel: Record<string, { ar: string; cls: string }> = {
-                        new: { ar: 'جديد', cls: 'sky' },
-                        in_progress: { ar: 'مسودة قيد الحل', cls: 'amber' },
-                        submitted: { ar: 'تم التسليم', cls: 'teal' },
-                        late: { ar: 'متأخر', cls: 'crimson' },
-                        graded: { ar: `مُقيّم (${sub?.score ?? 0}/${asg.maxScore})`, cls: 'green' },
-                        needs_revision: { ar: 'أُعيد للتعديل', cls: 'amber' },
+                      const statusLabel: Record<string, { ar: string; en: string; cls: string }> = {
+                        new: { ar: 'جديد', en: 'New', cls: 'sky' },
+                        in_progress: { ar: 'مسودة قيد الحل', en: 'In Progress', cls: 'amber' },
+                        submitted: { ar: 'تم التسليم', en: 'Submitted', cls: 'teal' },
+                        late: { ar: 'متأخر', en: 'Late', cls: 'crimson' },
+                        graded: { ar: `مُقيّم (${sub?.score ?? 0}/${asg.maxScore})`, en: `Graded (${sub?.score ?? 0}/${asg.maxScore})`, cls: 'green' },
+                        needs_revision: { ar: 'أُعيد للتعديل', en: 'Needs Revision', cls: 'amber' },
                       };
                       const meta = statusLabel[status];
                       return (
@@ -1207,10 +1216,10 @@ export function StudentLmsDashboard({
                         >
                           <div className="lms-asg-card-head">
                             <strong>{asg.title}</strong>
-                            <span className={`lms-status-pill ${meta.cls}`}>{meta.ar}</span>
+                            <span className={`lms-status-pill ${meta.cls}`}>{isAr ? meta.ar : meta.en}</span>
                           </div>
                           <small>
-                            {LESSON_BOOKS[asg.lessonIndex]?.title || ''} ·{' '}
+                            {getLocalizedLessonBook(asg.lessonIndex, lang)?.title || ''} ·{' '}
                             {asg.dueDate ? `${isAr ? 'التسليم:' : 'Due:'} ${asg.dueDate.slice(0, 10)}` : isAr ? 'موعد مفتوح' : 'Open due date'}
                           </small>
                           <p>{asg.instructions.slice(0, 110)}</p>
@@ -1228,7 +1237,7 @@ export function StudentLmsDashboard({
                       <>
                         <div className="lms-asg-ws-head">
                           <div>
-                            <span className="lms-lesson-chip">{LESSON_BOOKS[selectedAssignment.lessonIndex]?.title}</span>
+                            <span className="lms-lesson-chip">{getLocalizedLessonBook(selectedAssignment.lessonIndex, lang)?.title}</span>
                             <h3>{selectedAssignment.title}</h3>
                           </div>
                           <strong>{selectedAssignment.maxScore} {isAr ? 'درجة' : 'pts'}</strong>
@@ -1362,7 +1371,7 @@ export function StudentLmsDashboard({
                   <div className="lms-runner-head">
                     <div>
                       <h3>{runningQuiz.title}</h3>
-                      <small>{LESSON_BOOKS[runningQuiz.lessonIndex]?.title}</small>
+                      <small>{getLocalizedLessonBook(runningQuiz.lessonIndex, lang)?.title}</small>
                     </div>
                     <div className={`lms-timer-pill ${quizSecondsLeft < 60 ? 'urgent' : ''}`}>
                       <Clock size={16} />
@@ -1440,7 +1449,7 @@ export function StudentLmsDashboard({
                         <article key={qz.id} className="lms-panel-card lms-quiz-card">
                           <div className="lms-asg-card-head">
                             <h4>{qz.title}</h4>
-                            <span className="lms-lesson-chip">{LESSON_BOOKS[qz.lessonIndex]?.title}</span>
+                            <span className="lms-lesson-chip">{getLocalizedLessonBook(qz.lessonIndex, lang)?.title}</span>
                           </div>
                           <div className="lms-quiz-meta-row">
                             <span>⏱ {qz.durationMinutes} {isAr ? 'دقيقة' : 'min'}</span>
@@ -1494,12 +1503,21 @@ export function StudentLmsDashboard({
                   const latestSub = myLabSubs[0];
                   return (
                     <article key={cover.mode} className="lms-panel-card lms-student-lab-card">
-                      <img src={getLabCoverUrl(cover.mode)} alt={cover.titleAr} className="lms-lab-thumb" />
+                      <img src={getLabCoverUrl(cover.mode)} alt={isAr ? cover.titleAr : cover.titleEn} className="lms-lab-thumb" />
                       <h4>{isAr ? cover.titleAr : cover.titleEn}</h4>
                       <p>{isAr ? cover.subtitleAr : cover.subtitleEn}</p>
                       {saved ? (
-                        <div className="lms-saved-lab-pill">
-                          ✅ pH = {saved.ph.toFixed(2)} · {saved.classification}
+                        <div className="lms-saved-lab-pill" dir="ltr">
+                          ✅ pH = {saved.ph.toFixed(2)} ·{' '}
+                          {isAr
+                            ? saved.classification
+                            : saved.classification === 'حمضي'
+                              ? 'Acidic'
+                              : saved.classification === 'قاعدي'
+                                ? 'Basic'
+                                : saved.classification === 'متعادل'
+                                  ? 'Neutral'
+                                  : saved.classification}
                         </div>
                       ) : (
                         <div className="lms-muted-text">{isAr ? 'لم تُحفظ قراءة بعد' : 'Not saved yet'}</div>
@@ -1782,7 +1800,7 @@ export function StudentLmsDashboard({
                 lang={lang}
                 onLangChange={onLangChange}
                 record={currentRecord}
-                lessonTitles={LESSON_BOOKS.map(b => b.title)}
+                lessonTitles={localizedBooks.map(b => b.title)}
                 certificateCode={gamification.certificateIds['unit-acids-bases']?.certNumber}
               />
             </div>

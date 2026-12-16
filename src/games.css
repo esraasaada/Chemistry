@@ -353,6 +353,8 @@
 .sort-card.fly-acid{transform:translate(110px,64px) scale(.82);opacity:0;border-color:#059669}
 .sort-card.fly-neutral{transform:translate(0,64px) scale(.82);opacity:0;border-color:#059669}
 .sort-card.fly-base{transform:translate(-110px,64px) scale(.82);opacity:0;border-color:#059669}
+[dir="ltr"] .sort-card.fly-acid{transform:translate(-110px,64px) scale(.82);opacity:0}
+[dir="ltr"] .sort-card.fly-base{transform:translate(110px,64px) scale(.82);opacity:0}
 .sort-card.shake{animation:game-nudge .24s ease;border-color:#ea580c}
 
 .sort-baskets-grid{

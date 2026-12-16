@@ -1,10 +1,12 @@
 import {
   LESSON_BOOKS,
   LESSON_PATHWAYS,
+  getLocalizedLessonBook,
   type LastLessonVisit,
   type LessonPathwayStep,
 } from './lessonsData';
 import { computeCompletionPercent, type LabKey } from './studentReport';
+import type { Lang } from './tutorScience';
 
 export const HOME_MAP_SHORT_TITLES: readonly string[] = [
   'المقدمة',
@@ -17,6 +19,17 @@ export const HOME_MAP_SHORT_TITLES: readonly string[] = [
   'التطبيقات الحياتية',
 ];
 
+export const HOME_MAP_SHORT_TITLES_EN: readonly string[] = [
+  'Introduction',
+  'Theories',
+  'pH Scale',
+  'Strength & Conc.',
+  'Indicators',
+  'Neutralization',
+  'Titration',
+  'Applications',
+];
+
 export type HomeResumeTarget =
   | { type: 'lesson'; lessonIndex: number; pageIndex?: number }
   | { type: 'pathway'; lessonIndex: number; stepIdx: number }
@@ -24,7 +37,7 @@ export type HomeResumeTarget =
 
 export interface HomeJourneyState {
   isReturning: boolean;
-  ctaLabel: 'ابدأ رحلتك' | 'أكمل رحلتك';
+  ctaLabel: string;
   currentLessonIndex: number;
   lastOpenedLessonIndex: number | null;
   completedLessons: number[];
@@ -54,6 +67,7 @@ export function computeHomeJourneyState(params: {
   completedLabs: LabKey[];
   quizScore: number;
   gamePoints: number;
+  lang?: Lang;
 }): HomeJourneyState {
   const {
     done,
@@ -63,7 +77,9 @@ export function computeHomeJourneyState(params: {
     completedLabs,
     quizScore,
     gamePoints,
+    lang = 'ar',
   } = params;
+  const isAr = lang === 'ar';
 
   const completedSet = new Set(done.filter(i => i >= 0 && i < LESSON_BOOKS.length));
   const completedLessons = Array.from(completedSet).sort((a, b) => a - b);
@@ -92,14 +108,17 @@ export function computeHomeJourneyState(params: {
 
   // Brand new student who has never opened any lesson or completed any activity
   if (!isReturning) {
+    const firstBook = getLocalizedLessonBook(0, lang);
     return {
       isReturning: false,
-      ctaLabel: 'ابدأ رحلتك',
+      ctaLabel: isAr ? 'ابدأ رحلتك' : 'Start Your Journey',
       currentLessonIndex: 0,
       lastOpenedLessonIndex: null,
       completedLessons: [],
-      nextTitle: LESSON_BOOKS[0].title,
-      nextSubtitle: 'ابدأ بالدرس الأول وتعرّف على أساسيات الحموض والقواعد',
+      nextTitle: firstBook.title,
+      nextSubtitle: isAr
+        ? 'ابدأ بالدرس الأول وتعرّف على أساسيات الحموض والقواعد'
+        : 'Start with Lesson 1 to explore the fundamentals of acids and bases',
       progressPercent: 0,
       resumeTarget: { type: 'lesson', lessonIndex: 0, pageIndex: 0 },
     };
@@ -108,10 +127,6 @@ export function computeHomeJourneyState(params: {
   const baseCompletion = computeCompletionPercent(completedLessons, completedLabs, quizScore);
   const incompleteIndices = LESSON_BOOKS.map(b => b.index).filter(i => !completedSet.has(i));
 
-  // Determine the exact lesson to resume:
-  // 1) Explicit last opened lesson & page (even at page 0, and even if reviewing a lesson!)
-  // 2) Fallback to earliest incomplete lesson with saved progress or pathway progress
-  // 3) Fallback to earliest incomplete lesson
   let targetLessonIndex: number | null = hasValidLastVisit ? lastOpenedLesson!.lessonIndex : null;
   let explicitSavedPage: number | null = hasValidLastVisit ? lastOpenedLesson!.pageIndex : null;
 
@@ -137,12 +152,14 @@ export function computeHomeJourneyState(params: {
     if (completedLabs.length < 3) {
       return {
         isReturning: true,
-        ctaLabel: 'أكمل رحلتك',
+        ctaLabel: isAr ? 'أكمل رحلتك' : 'Continue Your Journey',
         currentLessonIndex: LESSON_BOOKS.length - 1,
         lastOpenedLessonIndex: null,
         completedLessons,
-        nextTitle: 'المختبر الافتراضي',
-        nextSubtitle: `أنهيت الدروس الثمانية! تبقّى ${3 - completedLabs.length} من تجارب المختبر لإتمام المسار`,
+        nextTitle: isAr ? 'المختبر الافتراضي' : 'Virtual Lab',
+        nextSubtitle: isAr
+          ? `أنهيت الدروس الثمانية! تبقّى ${3 - completedLabs.length} من تجارب المختبر لإتمام المسار`
+          : `All 8 lessons done! ${3 - completedLabs.length} lab experiment(s) left to complete the track`,
         progressPercent: Math.max(baseCompletion, 65),
         resumeTarget: { type: 'page', page: 'المختبر' },
       };
@@ -150,30 +167,34 @@ export function computeHomeJourneyState(params: {
     if (quizScore < 60) {
       return {
         isReturning: true,
-        ctaLabel: 'أكمل رحلتك',
+        ctaLabel: isAr ? 'أكمل رحلتك' : 'Continue Your Journey',
         currentLessonIndex: LESSON_BOOKS.length - 1,
         lastOpenedLessonIndex: null,
         completedLessons,
-        nextTitle: 'الاختبار التفاعلي المصوّر',
-        nextSubtitle: 'أنهيت الدروس والتجارب! تقدّم للاختبار الشامل لإصدار شهادتك',
+        nextTitle: isAr ? 'الاختبار التفاعلي المصوّر' : 'Interactive Visual Quiz',
+        nextSubtitle: isAr
+          ? 'أنهيت الدروس والتجارب! تقدّم للاختبار الشامل لإصدار شهادتك'
+          : 'Lessons and labs complete! Take the full assessment to unlock your certificate',
         progressPercent: Math.max(baseCompletion, 90),
         resumeTarget: { type: 'page', page: 'الاختبارات' },
       };
     }
     return {
       isReturning: true,
-      ctaLabel: 'أكمل رحلتك',
+      ctaLabel: isAr ? 'أكمل رحلتك' : 'Continue Your Journey',
       currentLessonIndex: LESSON_BOOKS.length - 1,
       lastOpenedLessonIndex: null,
       completedLessons,
-      nextTitle: 'شهادة الإنجاز ولوحتي',
-      nextSubtitle: 'أتممت جميع الدروس والتجارب والاختبار بنجاح!',
+      nextTitle: isAr ? 'شهادة الإنجاز ولوحتي' : 'Certificate & My Dashboard',
+      nextSubtitle: isAr
+        ? 'أتممت جميع الدروس والتجارب والاختبار بنجاح!'
+        : 'You completed all lessons, labs, and the assessment!',
       progressPercent: 100,
       resumeTarget: { type: 'page', page: 'لوحتي' },
     };
   }
 
-  const book = LESSON_BOOKS[targetLessonIndex];
+  const book = getLocalizedLessonBook(targetLessonIndex, lang);
   const savedPage = Math.max(0, Math.min(book.pages.length - 1, explicitSavedPage ?? savedPages[targetLessonIndex] ?? 0));
   const savedPageMeta = book.pages[savedPage] ?? book.pages[0];
   const pathway = LESSON_PATHWAYS[targetLessonIndex];
@@ -196,14 +217,14 @@ export function computeHomeJourneyState(params: {
     lessonIndex: targetLessonIndex,
     pageIndex: savedPage,
   };
-  let nextSubtitle = `${savedPageMeta.shortLabel} · صفحة ${savedPage + 1} من ${book.pages.length}`;
+  let nextSubtitle = isAr
+    ? `${savedPageMeta.shortLabel} · صفحة ${savedPage + 1} من ${book.pages.length}`
+    : `${savedPageMeta.shortLabel} · Page ${savedPage + 1} of ${book.pages.length}`;
 
-  // If the student reached the final summary page AND already started this lesson's pathway,
-  // continue seamlessly into the next unfinished pathway step.
   if (pathway && nextStepIdx !== -1 && completedStepCount > 0 && savedPage >= book.pages.length - 1) {
     nextStep = pathway.steps[nextStepIdx];
     resumeTarget = { type: 'pathway', lessonIndex: targetLessonIndex, stepIdx: nextStepIdx };
-    nextSubtitle = `الخطوة التالية: ${nextStep.titleAr}`;
+    nextSubtitle = isAr ? `الخطوة التالية: ${nextStep.titleAr}` : `Next step: ${nextStep.titleEn}`;
   }
 
   const inLessonFraction = Math.min(1, (savedPage + 1 + completedStepCount) / (book.pages.length + 2));
@@ -212,7 +233,7 @@ export function computeHomeJourneyState(params: {
 
   return {
     isReturning: true,
-    ctaLabel: 'أكمل رحلتك',
+    ctaLabel: isAr ? 'أكمل رحلتك' : 'Continue Your Journey',
     currentLessonIndex: targetLessonIndex,
     lastOpenedLessonIndex: hasValidLastVisit ? targetLessonIndex : null,
     completedLessons,

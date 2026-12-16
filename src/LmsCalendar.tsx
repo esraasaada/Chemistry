@@ -141,7 +141,7 @@ export function LmsCalendar({
             }
             aria-label={isAr ? 'الشهر السابق' : 'Previous month'}
           >
-            <ChevronRight size={16} />
+            {isAr ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
           </button>
           <h3>
             <CalendarIcon size={17} /> {monthHeading}
@@ -154,7 +154,7 @@ export function LmsCalendar({
             }
             aria-label={isAr ? 'الشهر التالي' : 'Next month'}
           >
-            <ChevronLeft size={16} />
+            {isAr ? <ChevronLeft size={16} /> : <ChevronRight size={16} />}
           </button>
         </div>
 

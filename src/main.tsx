@@ -1,4 +1,4 @@
-import Tutor, { TutorProgress, useTutorProfile } from "./Tutor";
+import Tutor, { useTutorProfile } from "./Tutor";
 import type { TutorLink } from "./Tutor";
 import type { LabSnapshot } from "./tutorLab";
 import AdvancedLab, { LabProgress, type LabMode } from "./AdvancedLab";
@@ -17,6 +17,7 @@ import {
   LESSON_BOOKS,
   LESSON_PATHWAYS,
   clearLastOpenedLessonIfMatches,
+  getLocalizedLessonBook,
   loadSavedLessonPages,
   markPathwayStepDone,
   saveLessonPage,
@@ -30,7 +31,12 @@ import {
 import type { LmsStoreState } from "./lmsTypes";
 import { calculateQuizPercentage } from "./quizData";
 import { buildCurrentStudentRecord, touchLastActivity } from "./studentReport";
-import { getLessonAudioText, getLessonAudioUrl } from "./audioManifest";
+import {
+  getLessonAudioText,
+  getLessonAudioUrl,
+  getWelcomeAudioText,
+  getWelcomeAudioUrl,
+} from "./audioManifest";
 import { useTutorVoice, stopAllSpeech } from "./tutorVoice";
 import { Lock, ShieldCheck, Sparkles } from "lucide-react";
 import React, { useState, useEffect, useMemo } from "react";
@@ -76,10 +82,18 @@ function App() {
   );
   const profile = useTutorProfile();
   const appLang = profile.preferences.language;
+  const isAr = appLang === "ar";
   const setAppLang = (lang: "ar" | "en") => {
     stopAllSpeech();
     profile.setPreferences({ ...profile.preferences, language: lang });
   };
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    document.documentElement.lang = appLang;
+    document.documentElement.dir = appLang === "ar" ? "rtl" : "ltr";
+    document.title = appLang === "ar" ? "عالم الحموض والقواعد" : "World of Acids & Bases";
+  }, [appLang]);
 
   const [tutorRequest, setTutorRequest] = useState<TutorLink | null>(null);
   const [labSnapshot, setLabSnapshot] = useState<LabSnapshot | null>(null);
@@ -175,8 +189,9 @@ function App() {
 
   useEffect(() => {
     setLessonVoiceTried(false);
+    setWelcomeVoiceTried(false);
     if (lessonAudio.activeId?.startsWith("lesson-")) stopAllSpeech();
-    if (page !== "الرئيسية" && lessonAudio.activeId === "welcome-ar") stopAllSpeech();
+    if (page !== "الرئيسية" && lessonAudio.activeId?.startsWith("welcome-")) stopAllSpeech();
     if (page !== "لعبة" && lessonAudio.activeId?.startsWith("game-")) stopAllSpeech();
     if (page !== "الاختبارات" && page !== "النتيجة" && lessonAudio.activeId?.startsWith("quiz-")) stopAllSpeech();
     if (page !== "نشاط-الدرس" && lessonAudio.activeId?.startsWith("mini-")) stopAllSpeech();
@@ -193,21 +208,20 @@ function App() {
       lessonAudioText,
       lessonSpeechId,
       undefined,
-      { strictMp3: true },
+      { strictMp3: appLang === "ar" },
     );
   }
 
-  const welcomeBase = (import.meta.env.BASE_URL || "/").replace(/\/?$/, "/");
-  const welcomeAudioUrl = `${welcomeBase}welcome-ar.mp3`;
-  const welcomeText =
-    "أهلًا بكم يا أبطال الكيمياء! في «عالم الحموض والقواعد»، ستجرّبون بأنفسكم وتكتشفون كيف تساعدنا الكيمياء على فهم ما يحدث حولنا.";
+  const welcomeAudioUrl = getWelcomeAudioUrl(appLang);
+  const welcomeText = getWelcomeAudioText(appLang);
+  const welcomeAudioId = `welcome-${appLang}`;
   const isWelcomeAudioActive =
-    lessonAudio.activeId === "welcome-ar" &&
+    lessonAudio.activeId === welcomeAudioId &&
     (lessonAudio.status === "speaking" || lessonAudio.status === "paused" || lessonAudio.status === "loading");
 
   function playWelcomeAudio() {
     setWelcomeVoiceTried(true);
-    lessonAudio.playFile(welcomeAudioUrl, welcomeText, "welcome-ar");
+    lessonAudio.playFile(welcomeAudioUrl, welcomeText, welcomeAudioId);
   }
 
   const ph =
@@ -238,8 +252,9 @@ function App() {
         quizScore: score,
         gamePoints: points,
         tutorProgress: profile.progress,
+        lang: appLang,
       }),
-    [name, done, score, points, profile.progress, reportTick],
+    [name, done, score, points, profile.progress, reportTick, appLang],
   );
 
   const pathwaySpec = activePathway
@@ -301,15 +316,41 @@ function App() {
       <AnimatedBackdrop enabled={motion} />
 
       <header>
-        <strong>⚗️ عالم الحموض والقواعد</strong>
-        <nav>
-          {["الرئيسية", "الدروس", "المختبر", "الألعاب", "الاختبارات", "لوحتي", "المعلم"].map(x => (
-            <button key={x} className={page === x ? "active" : ""} onClick={() => navigateSection(x)}>
-              {x}
+        <strong>⚗️ {isAr ? "عالم الحموض والقواعد" : "World of Acids & Bases"}</strong>
+        <nav aria-label={isAr ? "التنقل الرئيسي" : "Main navigation"}>
+          {[
+            { id: "الرئيسية", ar: "الرئيسية", en: "Home" },
+            { id: "الدروس", ar: "الدروس", en: "Lessons" },
+            { id: "المختبر", ar: "المختبر", en: "Lab" },
+            { id: "الألعاب", ar: "الألعاب", en: "Games" },
+            { id: "الاختبارات", ar: "الاختبارات", en: "Quizzes" },
+            { id: "لوحتي", ar: "لوحتي", en: "My Dashboard" },
+            { id: "المعلم", ar: "المعلم", en: "Teacher" },
+          ].map(item => (
+            <button key={item.id} className={page === item.id ? "active" : ""} onClick={() => navigateSection(item.id)}>
+              {isAr ? item.ar : item.en}
             </button>
           ))}
         </nav>
         <div className="header-tools">
+          <div className="lang-segmented" role="group" aria-label={isAr ? "تبديل اللغة" : "Language switcher"}>
+            <button
+              type="button"
+              className={appLang === "ar" ? "active" : ""}
+              aria-pressed={appLang === "ar"}
+              onClick={() => setAppLang("ar")}
+            >
+              العربية
+            </button>
+            <button
+              type="button"
+              className={appLang === "en" ? "active" : ""}
+              aria-pressed={appLang === "en"}
+              onClick={() => setAppLang("en")}
+            >
+              English
+            </button>
+          </div>
           <button
             type="button"
             className="motion-toggle-btn"
@@ -317,10 +358,10 @@ function App() {
             onClick={() => setMotion(m => !m)}
           >
             <Sparkles size={15} aria-hidden="true" />
-            {motion ? "إيقاف الحركة" : "تشغيل الحركة"}
+            {motion ? (isAr ? "إيقاف الحركة" : "Pause Motion") : (isAr ? "تشغيل الحركة" : "Enable Motion")}
           </button>
           <button type="button" onClick={() => D(!dark)}>
-            {dark ? "☀️ نهاري" : "🌙 ليلي"}
+            {dark ? (isAr ? "☀️ نهاري" : "☀️ Light") : (isAr ? "🌙 ليلي" : "🌙 Dark")}
           </button>
         </div>
       </header>
@@ -370,6 +411,7 @@ function App() {
         {page === "الدروس" && (
           <LessonsCatalog
             done={done}
+            lang={appLang}
             onOpenLesson={idx => {
               const saved = loadSavedLessonPages()[idx] ?? 0;
               saveLessonPage(idx, saved);
@@ -388,6 +430,7 @@ function App() {
             onChangeLang={setAppLang}
             lessonAudio={lessonAudio}
             lessonSpeechId={lessonSpeechId}
+            lessonSpeechScript={lessonAudioText}
             lessonVoiceTried={lessonVoiceTried}
             onSpeakLesson={speakLesson}
             onAskTutor={() => openTutor("lesson")}
@@ -448,15 +491,21 @@ function App() {
         {page === "المختبر" && (
           <div className="lab-hub-shell">
             {labView === "covers" && [0, 2, 3].includes(lab) ? (
-              <section className="lab-covers-hub" aria-label="تجارب المختبر الافتراضي">
+              <section className="lab-covers-hub" aria-label={isAr ? "تجارب المختبر الافتراضي" : "Virtual Lab Experiments"}>
                 <div className="lab-covers-hero">
                   <div>
-                    <span className="section-eyebrow">تعلّم بالاكتشاف • محاكاة تفاعلية</span>
-                    <h1>المختبر الكيميائي الافتراضي</h1>
-                    <p>اختر تجربة من التجارب الثلاث المطوّرة للبدء بطاولة العمل الرقمية، الخطوات الموجّهة، والقراءات الفورية.</p>
+                    <span className="section-eyebrow">
+                      {isAr ? "تعلّم بالاكتشاف • محاكاة تفاعلية" : "Learn by Discovery • Interactive Simulation"}
+                    </span>
+                    <h1>{isAr ? "المختبر الكيميائي الافتراضي" : "Virtual Chemistry Lab"}</h1>
+                    <p>
+                      {isAr
+                        ? "اختر تجربة من التجارب الثلاث المطوّرة للبدء بطاولة العمل الرقمية، الخطوات الموجّهة، والقراءات الفورية."
+                        : "Choose one of the three interactive experiments to open the digital workbench, guided steps, and live sensor readings."}
+                    </p>
                   </div>
                   <button type="button" className="primary" onClick={() => openTutor("lab")}>
-                    ساعدني في التجربة
+                    {isAr ? "ساعدني في التجربة" : "Guide My Experiment"}
                   </button>
                 </div>
 
@@ -502,12 +551,16 @@ function App() {
                 </div>
 
                 <details className="lab-legacy-drawer">
-                  <summary>عروض توضيحية إضافية (الكواشف، التأين، الأمطار الحمضية)</summary>
+                  <summary>
+                    {isAr
+                      ? "عروض توضيحية إضافية (الكواشف، التأين، الأمطار الحمضية)"
+                      : "Additional Demonstrations (Indicators, Ionization, Acid Rain)"}
+                  </summary>
                   <div className="tabs">
                     {[
-                      { label: "الكواشف", idx: 1 },
-                      { label: "التأين", idx: 4 },
-                      { label: "الأمطار الحمضية", idx: 5 },
+                      { label: isAr ? "الكواشف" : "Indicators", idx: 1 },
+                      { label: isAr ? "التأين" : "Ionization", idx: 4 },
+                      { label: isAr ? "الأمطار الحمضية" : "Acid Rain", idx: 5 },
                     ].map(item => (
                       <button
                         key={item.idx}
@@ -544,7 +597,7 @@ function App() {
                   currentPathwayStep?.kind === "lab" &&
                   currentPathwayStep.labIndex === lab
                     ? {
-                        lessonTitle: LESSON_BOOKS[activePathway.lessonIndex]?.title || "",
+                        lessonTitle: getLocalizedLessonBook(activePathway.lessonIndex, appLang)?.title || "",
                         nextStepLabel:
                           appLang === "ar"
                             ? nextPathwayStep?.buttonLabelAr || "العودة إلى الدرس"
@@ -573,30 +626,40 @@ function App() {
                       setLabView("covers");
                     }}
                   >
-                    العودة إلى التجارب المطوّرة
+                    {isAr ? "العودة إلى التجارب المطوّرة" : "Back to Interactive Experiments"}
                   </button>
                 </div>
                 <div className="legacy-lab-notice">
-                  <strong>عرض أولي — لم يُطوّر إلى تجربة متكاملة بعد</strong>
+                  <strong>
+                    {isAr ? "عرض أولي — لم يُطوّر إلى تجربة متكاملة بعد" : "Preview Demo — Not a full experiment yet"}
+                  </strong>
                   {lab === 1
-                    ? "ألوان الكواشف هنا تقريبية؛ لا تتضمن إضافة قطارات أو نموذج اتزان للكاشف."
+                    ? isAr
+                      ? "ألوان الكواشف هنا تقريبية؛ لا تتضمن إضافة قطارات أو نموذج اتزان للكاشف."
+                      : "Indicator colors shown here are illustrative and do not simulate equilibrium drops."
                     : lab === 4
-                      ? "الجسيمات رموز توضيحية ثابتة، ولا تحسب نسب تأين الأحماض أو القواعد الضعيفة."
-                      : "هذا العرض لا يحسب استجابة النباتات أو التربة أو المياه للأمطار الحمضية؛ لا توجد نتائج بيئية كمية."}{" "}
-                  لا تُمنح نقاط أو شارات على هذا العرض.
+                      ? isAr
+                        ? "الجسيمات رموز توضيحية ثابتة، ولا تحسب نسب تأين الأحماض أو القواعد الضعيفة."
+                        : "Particles are schematic illustrations and do not compute weak-electrolyte dissociation."
+                      : isAr
+                        ? "هذا العرض لا يحسب استجابة النباتات أو التربة أو المياه للأمطار الحمضية؛ لا توجد نتائج بيئية كمية."
+                        : "This preview illustrates pH impact qualitatively without quantitative soil or ecological modeling."}{" "}
+                  {isAr ? "لا تُمنح نقاط أو شارات على هذا العرض." : "No badges or XP are awarded for this preview."}
                 </div>
                 <div className="lab">
                   <section className="controls">
                     <h2>
-                      {["قياس الرقم الهيدروجيني", "اختبار الكواشف", "تفاعل التعادل", "المعايرة الحمضية القاعدية", "قوة الحموض والقواعد", "الأمطار الحمضية"][lab]}
+                      {(isAr
+                        ? ["قياس الرقم الهيدروجيني", "اختبار الكواشف", "تفاعل التعادل", "المعايرة الحمضية القاعدية", "قوة الحموض والقواعد", "الأمطار الحمضية"]
+                        : ["Measuring pH", "Indicator Testing", "Neutralization", "Acid-Base Titration", "Acid & Base Strength", "Acid Rain"])[lab]}
                     </h2>
                     {[0, 1, 4, 5].includes(lab) ? (
                       <label>
-                        اختر المحلول
+                        {isAr ? "اختر المحلول" : "Select Solution"}
                         <select value={solution} onChange={e => U(+e.target.value)}>
                           {solutions.map((s, i) => (
                             <option key={s.name} value={i}>
-                              {s.name}
+                              {isAr ? s.name : s.nameEn}
                             </option>
                           ))}
                         </select>
@@ -604,50 +667,56 @@ function App() {
                     ) : (
                       <>
                         <label>
-                          تركيز الحمض (مول/لتر)
+                          {isAr ? "تركيز الحمض (مول/لتر)" : "Acid Concentration (mol/L)"}
                           <input type="number" min=".0001" max="1" step=".01" value={acid} onChange={e => A(Math.max(0.0001, +e.target.value))} />
                         </label>
                         <label>
-                          تركيز القاعدة (مول/لتر)
+                          {isAr ? "تركيز القاعدة (مول/لتر)" : "Base Concentration (mol/L)"}
                           <input type="number" min=".0001" max="1" step=".01" value={base} onChange={e => C(Math.max(0.0001, +e.target.value))} />
                         </label>
                         <label>
-                          حجم الحمض (مل)
+                          {isAr ? "حجم الحمض (مل)" : "Acid Volume (mL)"}
                           <input type="number" min="1" value={av} onChange={e => V(Math.max(1, +e.target.value))} />
                         </label>
                         {lab === 2 ? (
                           <label>
-                            حجم القاعدة (مل)
+                            {isAr ? "حجم القاعدة (مل)" : "Base Volume (mL)"}
                             <input type="number" min="0" value={bv} onChange={e => W(Math.max(0, +e.target.value))} />
                           </label>
                         ) : (
                           <>
-                            <button onClick={() => T(added + 0.5)}>أضف قطرة (0.5 مل)</button>
-                            <button onClick={() => T(added + 5)}>أضف 5 مل</button>
-                            <button onClick={() => T(0)}>أعد التجربة</button>
+                            <button onClick={() => T(added + 0.5)}>{isAr ? "أضف قطرة (0.5 مل)" : "Add Drop (0.5 mL)"}</button>
+                            <button onClick={() => T(added + 5)}>{isAr ? "أضف 5 مل" : "Add 5 mL"}</button>
+                            <button onClick={() => T(0)}>{isAr ? "أعد التجربة" : "Reset"}</button>
                           </>
                         )}
                       </>
                     )}
                     {lab === 1 && (
                       <label>
-                        الكاشف
+                        {isAr ? "الكاشف" : "Indicator"}
                         <select value={indicator} onChange={e => I(e.target.value as "universal" | "phenolphthalein" | "litmus")}>
-                          <option value="universal">الكاشف العام</option>
-                          <option value="phenolphthalein">الفينولفثالين</option>
-                          <option value="litmus">تباع الشمس</option>
+                          <option value="universal">{isAr ? "الكاشف العام" : "Universal Indicator"}</option>
+                          <option value="phenolphthalein">{isAr ? "الفينولفثالين" : "Phenolphthalein"}</option>
+                          <option value="litmus">{isAr ? "تباع الشمس" : "Litmus"}</option>
                         </select>
                       </label>
                     )}
-                    <p>الهدف: تعرّف أثر المحلول والمتغيرات على الرقم الهيدروجيني.</p>
-                    <p>الفرضية: توقّع النتيجة ثم قارنها بالقياس.</p>
-                    <p>السلامة: محاكاة رقمية؛ لا تتذوق المواد الكيميائية.</p>
+                    <p>{isAr ? "الهدف: تعرّف أثر المحلول والمتغيرات على الرقم الهيدروجيني." : "Goal: Observe how solutions and variables affect pH."}</p>
+                    <p>{isAr ? "الفرضية: توقّع النتيجة ثم قارنها بالقياس." : "Hypothesis: Predict the pH before checking the meter."}</p>
+                    <p>{isAr ? "السلامة: محاكاة رقمية؛ لا تتذوق المواد الكيميائية." : "Safety: Virtual simulation; never taste laboratory chemicals."}</p>
                   </section>
 
                   <section className="experiment">
                     <div className="meter">
-                      جهاز القياس <b>{Number.isFinite(ph) ? ph.toFixed(2) : "—"}</b>
-                      <small>{ph < 7 ? "محلول حمضي" : ph > 7 ? "محلول قاعدي" : "محلول متعادل"}</small>
+                      {isAr ? "جهاز القياس" : "pH Meter"} <b>{Number.isFinite(ph) ? ph.toFixed(2) : "—"}</b>
+                      <small>
+                        {ph < 7
+                          ? isAr ? "محلول حمضي" : "Acidic Solution"
+                          : ph > 7
+                            ? isAr ? "محلول قاعدي" : "Basic Solution"
+                            : isAr ? "محلول متعادل" : "Neutral Solution"}
+                      </small>
                     </div>
                     <div className="bench">
                       <div className="flask">
@@ -655,11 +724,13 @@ function App() {
                       </div>
                       <div className="dropper">💧</div>
                     </div>
-                    <p>اللون الناتج يمثل الكاشف المستخدم بصورة تعليمية.</p>
+                    <p>{isAr ? "اللون الناتج يمثل الكاشف المستخدم بصورة تعليمية." : "The color illustrates the selected indicator response."}</p>
                     {lab === 3 && (
                       <>
                         <p>
-                          حجم التكافؤ النظري: {equivalenceMl(acid, av, base).toFixed(2)} مل — الحجم المضاف: {added.toFixed(1)} مل
+                          {isAr
+                            ? `حجم التكافؤ النظري: ${equivalenceMl(acid, av, base).toFixed(2)} مل — الحجم المضاف: ${added.toFixed(1)} مل`
+                            : `Equivalence volume: ${equivalenceMl(acid, av, base).toFixed(2)} mL — Added volume: ${added.toFixed(1)} mL`}
                         </p>
                         <div className="chart">
                           <ResponsiveContainer width="100%" height={250}>
@@ -681,7 +752,13 @@ function App() {
                         ))}
                       </div>
                     )}
-                    {lab === 5 && <p>انخفاض الرقم الهيدروجيني لمياه الأمطار قد يزيد من تآكل بعض المواد ويؤثر في الكائنات الحية.</p>}
+                    {lab === 5 && (
+                      <p>
+                        {isAr
+                          ? "انخفاض الرقم الهيدروجيني لمياه الأمطار قد يزيد من تآكل بعض المواد ويؤثر في الكائنات الحية."
+                          : "Lower rainwater pH increases material corrosion and stresses aquatic ecosystems."}
+                      </p>
+                    )}
                   </section>
                 </div>
               </>
@@ -692,6 +769,7 @@ function App() {
         {page === "الألعاب" && (
           <GamesCatalog
             totalPoints={points}
+            lang={appLang}
             onOpenGame={idx => {
               setActivePathway(null);
               G(idx);
@@ -703,6 +781,7 @@ function App() {
         {page === "لعبة" && (
           <ActiveGameView
             gameIndex={game}
+            lang={appLang}
             variant={
               activePathway && currentPathwayStep?.kind === "game" && currentPathwayStep.gameIndex === game
                 ? currentPathwayStep.gameVariant || "default"
@@ -713,8 +792,11 @@ function App() {
             pathwayNext={
               activePathway && currentPathwayStep?.kind === "game" && currentPathwayStep.gameIndex === game
                 ? {
-                    lessonTitle: LESSON_BOOKS[activePathway.lessonIndex]?.title || "",
-                    nextStepLabel: nextPathwayStep?.buttonLabelAr || "العودة إلى الدرس",
+                    lessonTitle: getLocalizedLessonBook(activePathway.lessonIndex, appLang)?.title || "",
+                    nextStepLabel:
+                      appLang === "ar"
+                        ? nextPathwayStep?.buttonLabelAr || "العودة إلى الدرس"
+                        : nextPathwayStep?.buttonLabelEn || "Return to Lesson",
                     onNextStep: () => {
                       markPathwayStepDone(activePathway.lessonIndex, activePathway.stepIdx);
                       launchPathwayStep(activePathway.lessonIndex, activePathway.stepIdx + 1);
@@ -830,21 +912,35 @@ function App() {
               onStoreChange={setLmsStore}
             />
           ) : (
-            <section className="lms-empty-state" dir={appLang === "ar" ? "rtl" : "ltr"} aria-label="بوابة المعلم المحمية">
+            <section
+              className="lms-empty-state"
+              dir={isAr ? "rtl" : "ltr"}
+              aria-label={isAr ? "بوابة المعلم المحمية" : "Protected Teacher Portal"}
+            >
               <div className="lms-auth-icon">
                 <Lock size={22} />
               </div>
               <h2>
                 {activeUser?.role === "student"
-                  ? "لوحة المعلم مخصصة لحساب المعلم عمر فرج الله فقط"
+                  ? isAr
+                    ? "لوحة المعلم مخصصة لحساب المعلم عمر فرج الله فقط"
+                    : "Teacher Dashboard is restricted to Teacher Omar Farajallah's account"
                   : teacherNeedsPasscodeClaim(lmsStore)
-                    ? "تفعيل بوابة المعلم عمر فرج الله"
-                    : "تسجيل دخول المعلم عمر فرج الله"}
+                    ? isAr
+                      ? "تفعيل بوابة المعلم عمر فرج الله"
+                      : "Activate Teacher Omar Farajallah Portal"
+                    : isAr
+                      ? "تسجيل دخول المعلم عمر فرج الله"
+                      : "Teacher Omar Farajallah Sign In"}
               </h2>
               <p className="lms-muted-text">
                 {activeUser?.role === "student"
-                  ? "أنت مسجّل الدخول حالياً بحساب طالب، ولا يمكن لحساب الطالب استعراض سجلات الصف أو تعديل الدرجات."
-                  : "للوصول إلى إدارة الصفوف والواجبات والاختبارات وسجل الدرجات وتحليلات الذكاء الاصطناعي، يرجى المصادقة كمعلم."}
+                  ? isAr
+                    ? "أنت مسجّل الدخول حالياً بحساب طالب، ولا يمكن لحساب الطالب استعراض سجلات الصف أو تعديل الدرجات."
+                    : "You are currently signed in with a student account. Students cannot access class records or modify grades."
+                  : isAr
+                    ? "للوصول إلى إدارة الصفوف والواجبات والاختبارات وسجل الدرجات وتحليلات الذكاء الاصطناعي، يرجى المصادقة كمعلم."
+                    : "To manage classes, assignments, quizzes, gradebooks, and analytics, please authenticate as Teacher."}
               </p>
               <button
                 type="button"
@@ -852,14 +948,24 @@ function App() {
                 onClick={() => setAuthModalIntent("teacher")}
               >
                 <ShieldCheck size={16} />
-                {teacherNeedsPasscodeClaim(lmsStore) ? "تفعيل حساب المعلم لأول مرة" : "دخول المعلم"}
+                {teacherNeedsPasscodeClaim(lmsStore)
+                  ? isAr
+                    ? "تفعيل حساب المعلم لأول مرة"
+                    : "Activate Teacher Account (First Time)"
+                  : isAr
+                    ? "دخول المعلم"
+                    : "Teacher Sign In"}
               </button>
             </section>
           )
         )}
       </main>
 
-      <footer>عالم الحموض والقواعد • إعداد المعلم: عمر فرج الله • منصة تعليمية تفاعلية</footer>
+      <footer>
+        {isAr
+          ? "عالم الحموض والقواعد • إعداد المعلم: عمر فرج الله • منصة تعليمية تفاعلية"
+          : "World of Acids & Bases • Prepared by Teacher: Omar Farajallah • Interactive Learning Platform"}
+      </footer>
 
       <LmsAuthModal
         open={authModalIntent !== null}

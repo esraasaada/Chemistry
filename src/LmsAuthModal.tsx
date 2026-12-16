@@ -59,7 +59,7 @@ export function LmsAuthModal({
   const [password, setPassword] = useState('');
   const [recoveryPhrase, setRecoveryPhrase] = useState('');
   const [newPassword, setNewPassword] = useState('');
-  const [grade, setGrade] = useState(activeUser?.grade || 'الصف العاشر');
+  const [grade, setGrade] = useState(activeUser?.grade || (isAr ? 'الصف العاشر' : 'Grade 10'));
   const [joinCode, setJoinCode] = useState('');
   const [avatarId, setAvatarId] = useState<AvatarId>(activeUser?.avatarId || 'av1');
   const [teacherName, setTeacherName] = useState(DEFAULT_TEACHER_NAME);

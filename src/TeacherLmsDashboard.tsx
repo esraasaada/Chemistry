@@ -52,7 +52,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { LESSON_BOOKS } from './lessonsData';
+import { getAllLocalizedLessonBooks, getLocalizedLessonBook } from './lessonsData';
 import { LmsCalendar } from './LmsCalendar';
 import { getStudentAvatarSrc } from './lmsAssets';
 import {
@@ -159,6 +159,35 @@ export function TeacherLmsDashboard({
   onStoreChange,
 }: Props) {
   const isAr = lang === 'ar';
+  const localizedBooks = useMemo(() => getAllLocalizedLessonBooks(lang), [lang]);
+  const tierLabel = (tier: string) => {
+    if (!isAr) return tier;
+    if (tier === 'Extending') return 'متقدم';
+    if (tier === 'Proficient') return 'متقن';
+    if (tier === 'Developing') return 'قيد التطور';
+    if (tier === 'Emerging') return 'يحتاج دعماً';
+    return tier;
+  };
+  const submissionStatusLabel = (status: string) => {
+    if (!isAr) return status.replace('_', ' ');
+    if (status === 'graded') return 'تم التصحيح';
+    if (status === 'needs_revision') return 'بحاجة لتعديل';
+    if (status === 'submitted') return 'تم التسليم';
+    if (status === 'draft') return 'مسودة';
+    return status;
+  };
+  const labClassLabel = (val: string) => {
+    if (isAr) {
+      if (val === 'Acidic') return 'حمضي';
+      if (val === 'Basic') return 'قاعدي';
+      if (val === 'Neutral') return 'متعادل';
+      return val;
+    }
+    if (val === 'حمضي') return 'Acidic';
+    if (val === 'قاعدي') return 'Basic';
+    if (val === 'متعادل') return 'Neutral';
+    return val;
+  };
   const [section, setSection] = useState<TeacherSectionId>('overview');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [toast, setToast] = useState('');
@@ -177,7 +206,7 @@ export function TeacherLmsDashboard({
 
   // Classroom forms
   const [clsName, setClsName] = useState('');
-  const [clsGrade, setClsGrade] = useState('الصف العاشر');
+  const [clsGrade, setClsGrade] = useState(isAr ? 'الصف العاشر' : 'Grade 10');
   const [clsAutoApprove, setClsAutoApprove] = useState(true);
   const [newStuName, setNewStuName] = useState('');
   const [newStuEmail, setNewStuEmail] = useState('');
@@ -203,8 +232,10 @@ export function TeacherLmsDashboard({
   const [qbDiff, setQbDiff] = useState<DifficultyLevel>('medium');
   const [qbDok, setQbDok] = useState<DokLevel>('DOK 2');
   const [qbPrompt, setQbPrompt] = useState('');
-  const [qbOptsText, setQbOptsText] = useState('حمضي\nقاعدي\nمتعادل\nملحي');
-  const [qbCorrect, setQbCorrect] = useState('حمضي');
+  const [qbOptsText, setQbOptsText] = useState(
+    isAr ? 'حمضي\nقاعدي\nمتعادل\nملحي' : 'Acidic\nBasic\nNeutral\nSalt',
+  );
+  const [qbCorrect, setQbCorrect] = useState(isAr ? 'حمضي' : 'Acidic');
   const [qbExplain, setQbExplain] = useState('');
   const [qbPoints, setQbPoints] = useState(2);
   const [qbFilterLesson, setQbFilterLesson] = useState<'all' | number>('all');
@@ -595,7 +626,7 @@ export function TeacherLmsDashboard({
         body: JSON.stringify({
           taskType: taskToRun,
           lang,
-          lessonTitle: LESSON_BOOKS[aiLessonIdx]?.title || 'الحموض والقواعد',
+          lessonTitle: getLocalizedLessonBook(aiLessonIdx, lang).title || (isAr ? 'الحموض والقواعد' : 'Acids & Bases'),
           dokLevel: aiDok,
           count: aiCount,
           anonymousSummary,
@@ -1103,7 +1134,7 @@ export function TeacherLmsDashboard({
                           <td className="num">{row.summary.quizzesAvg}%</td>
                           <td className="num"><strong>{row.summary.weightedTotal}%</strong></td>
                           <td>
-                            <span className={`lms-tier-pill tier-${row.tier.toLowerCase()}`}>{row.tier}</span>
+                            <span className={`lms-tier-pill tier-${row.tier.toLowerCase()}`}>{tierLabel(row.tier)}</span>
                           </td>
                           <td>
                             <div className="lms-inline-btns">
@@ -1309,7 +1340,7 @@ export function TeacherLmsDashboard({
                     <label>
                       <span>{isAr ? 'الدرس المرتبط' : 'Lesson'}</span>
                       <select value={asgLesson} onChange={e => setAsgLesson(Number(e.target.value))}>
-                        {LESSON_BOOKS.map(b => <option key={b.index} value={b.index}>{b.title}</option>)}
+                        {localizedBooks.map(b => <option key={b.index} value={b.index}>{b.title}</option>)}
                       </select>
                     </label>
                     <label>
@@ -1391,7 +1422,7 @@ export function TeacherLmsDashboard({
                             <div className="lms-asg-card-head">
                               <strong>{sub.studentName} — {asg?.title}</strong>
                               <span className={`lms-status-pill ${sub.status === 'graded' ? 'green' : sub.status === 'needs_revision' ? 'amber' : 'sky'}`}>
-                                {sub.status}
+                                {submissionStatusLabel(sub.status)}
                               </span>
                             </div>
                             <p>{sub.answerText}</p>
@@ -1483,7 +1514,7 @@ export function TeacherLmsDashboard({
                   <p>{isAr ? `المدة: ${qzDuration} دقيقة · عدد الأسئلة: ${qzSelectedIds.length}` : `Duration: ${qzDuration}m`}</p>
                   <ol>
                     {store.questionBank.filter(q => qzSelectedIds.includes(q.id)).map(q => (
-                      <li key={q.id}><strong>{q.prompt}</strong> <small>({QUESTION_TYPE_LABELS[q.type].ar})</small></li>
+                      <li key={q.id}><strong>{q.prompt}</strong> <small>({QUESTION_TYPE_LABELS[q.type][isAr ? 'ar' : 'en']})</small></li>
                     ))}
                   </ol>
                 </div>
@@ -1500,7 +1531,7 @@ export function TeacherLmsDashboard({
                     <label>
                       <span>{isAr ? 'الدرس' : 'Lesson'}</span>
                       <select value={qzLesson} onChange={e => setQzLesson(Number(e.target.value))}>
-                        {LESSON_BOOKS.map(b => <option key={b.index} value={b.index}>{b.title}</option>)}
+                        {localizedBooks.map(b => <option key={b.index} value={b.index}>{b.title}</option>)}
                       </select>
                     </label>
                     <label>
@@ -1542,7 +1573,7 @@ export function TeacherLmsDashboard({
                               )
                             }
                           />
-                          <span>[{q.dok} · {QUESTION_TYPE_LABELS[q.type].ar}] {q.prompt.slice(0, 75)}</span>
+                          <span>[{q.dok} · {QUESTION_TYPE_LABELS[q.type][isAr ? 'ar' : 'en']}] {q.prompt.slice(0, 75)}</span>
                         </label>
                       ))}
                     </div>
@@ -1604,9 +1635,15 @@ export function TeacherLmsDashboard({
                       <div key={qz.id} className="lms-mini-row">
                         <div>
                           <strong>{qz.title}</strong>
-                          <small>{qz.questionIds.length} أسئلة · {qz.durationMinutes} د · {qz.totalPoints} درجة</small>
+                          <small>
+                            {isAr
+                              ? `${qz.questionIds.length} أسئلة · ${qz.durationMinutes} د · ${qz.totalPoints} درجة`
+                              : `${qz.questionIds.length} questions · ${qz.durationMinutes} min · ${qz.totalPoints} pts`}
+                          </small>
                         </div>
-                        <span className="lms-status-pill green">{qz.published ? (isAr ? 'منشور' : 'Published') : 'Draft'}</span>
+                        <span className="lms-status-pill green">
+                          {qz.published ? (isAr ? 'منشور' : 'Published') : isAr ? 'مسودة' : 'Draft'}
+                        </span>
                       </div>
                     ))}
                   </div>
@@ -1650,7 +1687,7 @@ export function TeacherLmsDashboard({
                     <label>
                       <span>{isAr ? 'الدرس' : 'Lesson'}</span>
                       <select value={qbLesson} onChange={e => setQbLesson(Number(e.target.value))}>
-                        {LESSON_BOOKS.map(b => <option key={b.index} value={b.index}>{b.title}</option>)}
+                        {localizedBooks.map(b => <option key={b.index} value={b.index}>{b.title}</option>)}
                       </select>
                     </label>
                   </div>
@@ -1701,7 +1738,7 @@ export function TeacherLmsDashboard({
                   <div className="lms-filter-bar">
                     <select value={qbFilterLesson} onChange={e => setQbFilterLesson(e.target.value === 'all' ? 'all' : Number(e.target.value))}>
                       <option value="all">{isAr ? 'كل الدروس' : 'All Lessons'}</option>
-                      {LESSON_BOOKS.map(b => <option key={b.index} value={b.index}>{b.title}</option>)}
+                      {localizedBooks.map(b => <option key={b.index} value={b.index}>{b.title}</option>)}
                     </select>
                     <select value={qbFilterDok} onChange={e => setQbFilterDok(e.target.value as 'all' | DokLevel)}>
                       <option value="all">{isAr ? 'كل مستويات DOK' : 'All DOK'}</option>
@@ -1717,7 +1754,7 @@ export function TeacherLmsDashboard({
                       .map(q => (
                         <article key={q.id} className="lms-sub-card">
                           <div className="lms-asg-card-head">
-                            <span className="lms-lesson-chip">{q.dok} · {QUESTION_TYPE_LABELS[q.type].ar}</span>
+                            <span className="lms-lesson-chip">{q.dok} · {QUESTION_TYPE_LABELS[q.type][isAr ? 'ar' : 'en']}</span>
                             {q.source !== 'platform' && (
                               <button
                                 type="button"
@@ -1777,7 +1814,7 @@ export function TeacherLmsDashboard({
                     <label>
                       <span>{isAr ? 'الدرس' : 'Lesson'}</span>
                       <select value={diffLesson} onChange={e => setDiffLesson(Number(e.target.value))}>
-                        {LESSON_BOOKS.map(b => <option key={b.index} value={b.index}>{b.title}</option>)}
+                        {localizedBooks.map(b => <option key={b.index} value={b.index}>{b.title}</option>)}
                       </select>
                     </label>
                     <label>
@@ -1868,12 +1905,29 @@ export function TeacherLmsDashboard({
                     return (
                       <article key={sub.id} className="lms-panel-card lms-sub-card">
                         <div className="lms-asg-card-head">
-                          <strong>{sub.studentName} — {sub.mode === 'titrate' ? 'المعايرة' : sub.mode === 'neutral' ? 'التعادل' : 'قياس pH'} (محاولة #{sub.attempts})</strong>
+                          <strong>
+                            {sub.studentName} —{' '}
+                            {sub.mode === 'titrate'
+                              ? isAr
+                                ? 'المعايرة'
+                                : 'Titration'
+                              : sub.mode === 'neutral'
+                                ? isAr
+                                  ? 'التعادل'
+                                  : 'Neutralization'
+                                : isAr
+                                  ? 'قياس pH'
+                                  : 'pH Measurement'}{' '}
+                            ({isAr ? `محاولة #${sub.attempts}` : `Attempt #${sub.attempts}`})
+                          </strong>
                           <span className={`lms-status-pill ${sub.status === 'graded' ? 'green' : 'sky'}`}>
                             {sub.status === 'graded' ? `${sub.score}/${sub.maxScore}` : (isAr ? 'بانتظار التقييم' : 'Pending')}
                           </span>
                         </div>
-                        <p><strong>pH:</strong> {sub.ph.toFixed(2)} · <strong>{sub.classification}</strong> {sub.mode === 'titrate' ? `· ${sub.addedMl} مل` : ''}</p>
+                        <p>
+                          <strong>pH:</strong> {sub.ph.toFixed(2)} · <strong>{labClassLabel(sub.classification)}</strong>{' '}
+                          {sub.mode === 'titrate' ? `· ${sub.addedMl} ${isAr ? 'مل' : 'mL'}` : ''}
+                        </p>
                         <p><strong>{isAr ? 'الفرضية:' : 'Hypothesis:'}</strong> {sub.hypothesis}</p>
                         <p><strong>{isAr ? 'الملاحظات:' : 'Notes:'}</strong> {sub.notes}</p>
                         <p><strong>{isAr ? 'الاستنتاج:' : 'Conclusion:'}</strong> {sub.conclusion}</p>
@@ -1936,12 +1990,14 @@ export function TeacherLmsDashboard({
                         r.summary.labsAvg,
                         r.summary.participation,
                         r.summary.weightedTotal,
-                        r.tier,
+                        tierLabel(r.tier),
                       ]);
                       exportTabularExcel(
                         'gradebook-acids-bases',
-                        'سجل درجات وحدة الحموض والقواعد',
-                        ['الطالب', 'الصف', 'الواجبات %', 'الاختبارات %', 'المختبر %', 'المشاركة %', 'الإجمالي الموزون %', 'المستوى'],
+                        isAr ? 'سجل درجات وحدة الحموض والقواعد' : 'Acids & Bases Gradebook',
+                        isAr
+                          ? ['الطالب', 'الصف', 'الواجبات %', 'الاختبارات %', 'المختبر %', 'المشاركة %', 'الإجمالي الموزون %', 'المستوى']
+                          : ['Student', 'Classroom', 'Assignments %', 'Quizzes %', 'Labs %', 'Participation %', 'Weighted Total %', 'Tier'],
                         rows,
                       );
                     }}
@@ -1959,11 +2015,13 @@ export function TeacherLmsDashboard({
                         r.summary.labsAvg,
                         r.summary.participation,
                         r.summary.weightedTotal,
-                        r.tier,
+                        tierLabel(r.tier),
                       ]);
                       exportTabularCsv(
                         'gradebook-acids-bases',
-                        ['الطالب', 'الواجبات %', 'الاختبارات %', 'المختبر %', 'المشاركة %', 'الإجمالي %', 'التصنيف'],
+                        isAr
+                          ? ['الطالب', 'الواجبات %', 'الاختبارات %', 'المختبر %', 'المشاركة %', 'الإجمالي %', 'التصنيف']
+                          : ['Student', 'Assignments %', 'Quizzes %', 'Labs %', 'Participation %', 'Total %', 'Tier'],
                         rows,
                       );
                     }}
@@ -2101,7 +2159,9 @@ export function TeacherLmsDashboard({
                       <div key={item.id} className="lms-mini-row">
                         <div>
                           <strong>{item.prompt.slice(0, 65)}</strong>
-                          <small>{LESSON_BOOKS[item.lessonIndex]?.title} · {item.attempts} محاولات</small>
+                          <small>
+                            {localizedBooks[item.lessonIndex]?.title} · {item.attempts} {isAr ? 'محاولات' : 'attempts'}
+                          </small>
                         </div>
                         <span className={`lms-status-pill ${item.correctRate < 50 ? 'crimson' : item.correctRate < 75 ? 'amber' : 'green'}`}>
                           {item.correctRate}% {isAr ? 'صحة' : 'correct'}
@@ -2255,9 +2315,9 @@ export function TeacherLmsDashboard({
                     onClick={() =>
                       exportTabularExcel(
                         `report-${reportType}`,
-                        `تقرير ${reportType}`,
-                        ['الطالب', 'الصف', 'المعدل %', 'المستوى'],
-                        filteredStudents.map(r => [r.user.fullName, r.classroom?.name || '', r.summary.weightedTotal, r.tier]),
+                        isAr ? `تقرير ${reportType}` : `Report: ${reportType}`,
+                        isAr ? ['الطالب', 'الصف', 'المعدل %', 'المستوى'] : ['Student', 'Classroom', 'Weighted %', 'Tier'],
+                        filteredStudents.map(r => [r.user.fullName, r.classroom?.name || '', r.summary.weightedTotal, tierLabel(r.tier)]),
                       )
                     }
                   >
@@ -2269,8 +2329,8 @@ export function TeacherLmsDashboard({
                     onClick={() =>
                       exportTabularCsv(
                         `report-${reportType}`,
-                        ['الطالب', 'الصف', 'المعدل %', 'المستوى'],
-                        filteredStudents.map(r => [r.user.fullName, r.classroom?.name || '', r.summary.weightedTotal, r.tier]),
+                        isAr ? ['الطالب', 'الصف', 'المعدل %', 'المستوى'] : ['Student', 'Classroom', 'Weighted %', 'Tier'],
+                        filteredStudents.map(r => [r.user.fullName, r.classroom?.name || '', r.summary.weightedTotal, tierLabel(r.tier)]),
                       )
                     }
                   >
@@ -2284,14 +2344,14 @@ export function TeacherLmsDashboard({
 
               <div className="lms-segmented">
                 {[
-                  { id: 'class_summary', ar: 'ملخص الصف' },
-                  { id: 'assignments', ar: 'الواجبات' },
-                  { id: 'quizzes', ar: 'الاختبارات' },
-                  { id: 'labs', ar: 'المختبر' },
-                  { id: 'weak_concepts', ar: 'نقاط الضعف' },
-                  { id: 'honor_roll', ar: 'لوحة الشرف' },
-                  { id: 'support_plan', ar: 'خطة الدعم' },
-                  { id: 'student_dossier', ar: 'السجل الفردي' },
+                  { id: 'class_summary', ar: 'ملخص الصف', en: 'Class Summary' },
+                  { id: 'assignments', ar: 'الواجبات', en: 'Assignments' },
+                  { id: 'quizzes', ar: 'الاختبارات', en: 'Quizzes' },
+                  { id: 'labs', ar: 'المختبر', en: 'Labs' },
+                  { id: 'weak_concepts', ar: 'نقاط الضعف', en: 'Weak Concepts' },
+                  { id: 'honor_roll', ar: 'لوحة الشرف', en: 'Honor Roll' },
+                  { id: 'support_plan', ar: 'خطة الدعم', en: 'Support Plan' },
+                  { id: 'student_dossier', ar: 'السجل الفردي', en: 'Student Dossier' },
                 ].map(tab => (
                   <button
                     key={tab.id}
@@ -2299,7 +2359,7 @@ export function TeacherLmsDashboard({
                     className={reportType === tab.id ? 'active' : ''}
                     onClick={() => setReportType(tab.id as typeof reportType)}
                   >
-                    {tab.ar}
+                    {isAr ? tab.ar : tab.en}
                   </button>
                 ))}
               </div>
@@ -2340,7 +2400,7 @@ export function TeacherLmsDashboard({
                             <td className="num">{r.summary.quizzesAvg}%</td>
                             <td className="num">{r.summary.labsAvg}%</td>
                             <td className="num"><strong>{r.summary.weightedTotal}%</strong></td>
-                            <td><span className={`lms-tier-pill tier-${r.tier.toLowerCase()}`}>{r.tier}</span></td>
+                            <td><span className={`lms-tier-pill tier-${r.tier.toLowerCase()}`}>{tierLabel(r.tier)}</span></td>
                           </tr>
                         ))}
                     </tbody>
@@ -2385,7 +2445,7 @@ export function TeacherLmsDashboard({
                     <label>
                       <span>{isAr ? 'الدرس' : 'Lesson'}</span>
                       <select value={aiLessonIdx} onChange={e => setAiLessonIdx(Number(e.target.value))}>
-                        {LESSON_BOOKS.map(b => <option key={b.index} value={b.index}>{b.title}</option>)}
+                        {localizedBooks.map(b => <option key={b.index} value={b.index}>{b.title}</option>)}
                       </select>
                     </label>
                     <label>

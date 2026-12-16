@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ArrowLeft, ArrowRight, CheckCircle2, Droplets } from 'lucide-react';
 import type { Lang } from './tutorScience';
 import { playAudioClip, stopAllSpeech } from './tutorVoice';
+import { ChemText } from './chemFormat';
 import './lessons.css';
 
 interface IonizationActivityProps {
@@ -92,12 +93,20 @@ function IonizationCompareActivity({
             </span>
             <h2>HCl ({strongConc} mol/L)</h2>
             <p className="book-prose">
-              {isAr
-                ? 'يتأين كليًا إلى أيونات H₃O⁺ وCl⁻ (100% تقريبًا)، ما يمنحه توصيلًا كهربائيًا عاليًا.'
-                : 'Ionizes virtually 100% into H₃O⁺ and Cl⁻ ions, giving strong electrical conductivity.'}
+              <ChemText
+                text={
+                  isAr
+                    ? 'يتأين كليًا إلى أيونات H₃O⁺ وCl⁻ (100% تقريبًا)، ما يمنحه توصيلًا كهربائيًا عاليًا.'
+                    : 'Ionizes virtually 100% into H₃O⁺ and Cl⁻ ions, giving strong electrical conductivity.'
+                }
+              />
             </p>
             <div className="book-diagram-frame">
-              <svg viewBox="0 0 360 220" role="img" aria-label="كأس حمض قوي HCl متأين بالكامل">
+              <svg
+                viewBox="0 0 360 220"
+                role="img"
+                aria-label={isAr ? 'كأس حمض قوي HCl متأين بالكامل' : 'Beaker of strong acid HCl completely ionized'}
+              >
                 <rect width="360" height="220" rx="14" fill="#f0f9ff" />
                 <rect x="60" y="24" width="240" height="162" rx="18" fill="#ffffff" stroke="#0284c7" strokeWidth="2.5" />
                 <rect x="68" y="64" width="224" height="114" rx="12" fill="#bae6fd" fillOpacity="0.45" />
@@ -134,7 +143,11 @@ function IonizationCompareActivity({
                 : 'Ionizes only partially; most molecules remain intact as neutral HA.'}
             </p>
             <div className="book-diagram-frame">
-              <svg viewBox="0 0 360 220" role="img" aria-label="كأس حمض ضعيف CH3COOH متأين جزئيًا">
+              <svg
+                viewBox="0 0 360 220"
+                role="img"
+                aria-label={isAr ? 'كأس حمض ضعيف CH3COOH متأين جزئيًا' : 'Beaker of weak acid CH3COOH partially ionized'}
+              >
                 <rect width="360" height="220" rx="14" fill="#fffbeb" />
                 <rect x="60" y="24" width="240" height="162" rx="18" fill="#ffffff" stroke="#d97706" strokeWidth="2.5" />
                 <rect x="68" y="64" width="224" height="114" rx="12" fill="#fef3c7" fillOpacity="0.6" />
@@ -182,7 +195,9 @@ function IonizationCompareActivity({
               className={`book-check-btn${quizChoice === idx ? (idx === 0 ? ' ok' : ' wrong') : ''}`}
               onClick={() => handleAnswer(idx)}
             >
-              <span>{opt}</span>
+              <span>
+                <ChemText text={opt} />
+              </span>
               {quizChoice === idx && <CheckCircle2 size={16} aria-hidden="true" />}
             </button>
           ))}
@@ -190,13 +205,17 @@ function IonizationCompareActivity({
 
         {quizChoice !== null && (
           <div className={`book-check-feedback ${quizChoice === 0 ? 'ok' : 'wrong'}`} style={{ marginTop: 10 }}>
-            {quizChoice === 0
-              ? isAr
-                ? '✓ صحيح! القوة تعني نسبة التأيّن، والتركيز يعني كمية المذاب — يمكنك الآن فتح أسئلة «اختبر فهمك».'
-                : '✓ Correct! Strength is ionization extent, while concentration is dissolved solute amount.'
-              : isAr
-                ? 'قارن الكأسين عند التبديل إلى «قوي مخفف مقابل ضعيف مركز»: هل تحوّلت جزيئات HA إلى أيونات؟'
-                : 'Compare the two beakers in Dilute Strong vs Conc. Weak mode: did HA molecules dissociate completely?'}
+            <ChemText
+              text={
+                quizChoice === 0
+                  ? isAr
+                    ? '✓ صحيح! القوة تعني نسبة التأيّن، والتركيز يعني كمية المذاب — يمكنك الآن فتح أسئلة «اختبر فهمك».'
+                    : '✓ Correct! Strength is ionization extent, while concentration is dissolved solute amount.'
+                  : isAr
+                    ? 'قارن الكأسين عند التبديل إلى «قوي مخفف مقابل ضعيف مركز»: هل تحوّلت جزيئات HA إلى أيونات؟'
+                    : 'Compare the two beakers in Dilute Strong vs Conc. Weak mode: did HA molecules dissociate completely?'
+              }
+            />
           </div>
         )}
 
@@ -234,59 +253,81 @@ interface UaeSample {
   nameAr: string;
   nameEn: string;
   ph: number;
-  correctClassAr: string;
+  correctIndex: number;
   optionsAr: string[];
+  optionsEn: string[];
   explainAr: string;
+  explainEn: string;
 }
 
 const UAE_SAMPLES: UaeSample[] = [
   {
     id: 'desalinated-water',
     nameAr: 'مياه شرب محلاة (أبوظبي / دبي)',
-    nameEn: 'Desalinated Drinking Water',
+    nameEn: 'Desalinated Drinking Water (Abu Dhabi / Dubai)',
     ph: 7.4,
-    correctClassAr: 'ضمن المدى الآمن لمياه الشرب (6.5–8.5) لمنع تآكل الشبكات',
+    correctIndex: 0,
     optionsAr: [
       'ضمن المدى الآمن لمياه الشرب (6.5–8.5) لمنع تآكل الشبكات',
       'وسط شديد الحموضة غير صالح للشرب',
     ],
+    optionsEn: [
+      'Within the safe drinking water range (6.5–8.5) to protect distribution pipes',
+      'Strongly acidic medium unsafe for drinking',
+    ],
     explainAr: 'ضبط الرقم الهيدروجيني قرب 7.4 يحمي الأنابيب ويضمن ملاءمته لمعايير مياه الشرب.',
+    explainEn: 'Keeping drinking water pH near 7.4 protects supply pipes and meets potability standards.',
   },
   {
     id: 'gulf-seawater',
     nameAr: 'مياه الخليج العربي الساحلية',
-    nameEn: 'Arabian Gulf Seawater',
+    nameEn: 'Arabian Gulf Coastal Seawater',
     ph: 8.1,
-    correctClassAr: 'قلوي معتدل يدعم الحياة البحرية والشعب المرجانية',
+    correctIndex: 0,
     optionsAr: [
       'قلوي معتدل يدعم الحياة البحرية والشعب المرجانية',
       'مطر حمضي يذيب الأصداف',
     ],
+    optionsEn: [
+      'Mildly alkaline medium that supports marine life and coral reefs',
+      'Acid rain that dissolves shells',
+    ],
     explainAr: 'تميل مياه البحار الطبيعية إلى القلوية الطفيفة (نحو 8.0–8.3) للحفاظ على الكائنات البحرية.',
+    explainEn: 'Natural seawater is mildly basic (around 8.0–8.3), helping sustain marine organisms and reefs.',
   },
   {
     id: 'alain-soil',
     nameAr: 'عينة تربة مزرعة نخيل (العين)',
-    nameEn: 'Al Ain Date Farm Soil',
+    nameEn: 'Al Ain Date Farm Soil Sample',
     ph: 7.9,
-    correctClassAr: 'تربة قلوية خفيفة تحتاج ضبط التوازن لتسهيل امتصاص المعادن',
+    correctIndex: 0,
     optionsAr: [
       'تربة قلوية خفيفة تحتاج ضبط التوازن لتسهيل امتصاص المعادن',
       'تربة شديدة الحموضة (pH < 4)',
     ],
+    optionsEn: [
+      'Mildly alkaline soil requiring nutrient balance for optimal mineral uptake',
+      'Strongly acidic soil (pH < 4)',
+    ],
     explainAr: 'تربة المناطق الجافة غالبًا ما تكون فوق 7.5، وقياسها يساعد المزارع على إضافة محسنات آمنة.',
+    explainEn: 'Arid-region soil is typically above pH 7.5; testing guides farmers in applying safe soil amendments.',
   },
   {
     id: 'acid-rain-sample',
     nameAr: 'عينة مطر في منطقة انبعاثات صناعية',
-    nameEn: 'Industrial Acid Rain Sample',
+    nameEn: 'Rain Sample Near Industrial Emissions',
     ph: 4.4,
-    correctClassAr: 'مطر حمضي قد يضر النباتات والتربة والواجهات الحجرية',
+    correctIndex: 0,
     optionsAr: [
       'مطر حمضي قد يضر النباتات والتربة والواجهات الحجرية',
       'ماء مقطّر متعادل تمامًا',
     ],
+    optionsEn: [
+      'Acid rain that can harm plants, soil, and stone structures',
+      'Completely neutral distilled water',
+    ],
     explainAr: 'أي هطول بمستوى pH أقل من 5.0 يُصنَّف مطرًا حمضيًا ويتطلب رصد الانبعاثات.',
+    explainEn: 'Precipitation with pH below 5.0 is classified as acid rain and calls for emission monitoring.',
   },
 ];
 
@@ -300,16 +341,16 @@ function UaeEnvironmentActivity({
   const isAr = lang === 'ar';
   const [selectedId, setSelectedId] = useState(UAE_SAMPLES[0].id);
   const [solvedIds, setSolvedIds] = useState<string[]>([]);
-  const [feedback, setFeedback] = useState<string>('');
+  const [feedbackState, setFeedbackState] = useState<'none' | 'ok' | 'wrong'>('none');
 
   const sample = UAE_SAMPLES.find(s => s.id === selectedId) || UAE_SAMPLES[0];
   const allSolved = solvedIds.length >= UAE_SAMPLES.length;
 
-  function chooseInterpretation(option: string) {
-    if (option === sample.correctClassAr) {
+  function chooseInterpretation(idx: number) {
+    if (idx === sample.correctIndex) {
       const next = solvedIds.includes(sample.id) ? solvedIds : [...solvedIds, sample.id];
       setSolvedIds(next);
-      setFeedback(`✓ ${sample.explainAr}`);
+      setFeedbackState('ok');
       if (next.length >= 2) {
         onComplete();
       }
@@ -318,7 +359,7 @@ function UaeEnvironmentActivity({
         playbackRate: 1,
       });
     } else {
-      setFeedback(`قارن القراءة (${sample.ph}) بالعدد 7: هل هي أقل من 7 (حمضية) أم أعلى من 7 (قلوية)؟`);
+      setFeedbackState('wrong');
       playAudioClip('hint-ph', lang, 1, { id: `uae-hint-${sample.id}`, playbackRate: 1 });
     }
   }
@@ -363,7 +404,7 @@ function UaeEnvironmentActivity({
                   className={`book-check-btn${selectedId === item.id ? ' ok' : ''}`}
                   onClick={() => {
                     setSelectedId(item.id);
-                    setFeedback('');
+                    setFeedbackState('none');
                   }}
                 >
                   <span>
@@ -380,22 +421,30 @@ function UaeEnvironmentActivity({
             <span className="book-page-tag">2. {isAr ? 'قراءة المسبار وتفسير النتيجة' : 'Probe Reading & Interpretation'}</span>
             <div className="book-callout">
               <strong>
-                {isAr ? sample.nameAr : sample.nameEn} · pH = {sample.ph}
+                {isAr ? sample.nameAr : sample.nameEn} · <bdi dir="ltr">pH = {sample.ph}</bdi>
               </strong>
-              <p>{isAr ? 'اختر التفسير العلمي والبيئي المناسب لهذه القراءة:' : 'Choose the matching interpretation:'}</p>
+              <p>{isAr ? 'اختر التفسير العلمي والبيئي المناسب لهذه القراءة:' : 'Choose the matching scientific and environmental interpretation:'}</p>
             </div>
 
             <div className="book-check-options">
-              {sample.optionsAr.map((opt, idx) => (
-                <button key={idx} type="button" className="book-check-btn" onClick={() => chooseInterpretation(opt)}>
-                  <span>{opt}</span>
+              {(isAr ? sample.optionsAr : sample.optionsEn).map((opt, idx) => (
+                <button key={idx} type="button" className="book-check-btn" onClick={() => chooseInterpretation(idx)}>
+                  <span>
+                    <ChemText text={opt} />
+                  </span>
                 </button>
               ))}
             </div>
 
-            {feedback && (
-              <div className={`book-check-feedback ${feedback.startsWith('✓') ? 'ok' : 'wrong'}`} role="status">
-                {feedback}
+            {feedbackState !== 'none' && (
+              <div className={`book-check-feedback ${feedbackState === 'ok' ? 'ok' : 'wrong'}`} role="status">
+                {feedbackState === 'ok' ? (
+                  <ChemText text={`✓ ${isAr ? sample.explainAr : sample.explainEn}`} />
+                ) : isAr ? (
+                  `قارن القراءة (${sample.ph}) بالعدد 7: هل هي أقل من 7 (حمضية) أم أعلى من 7 (قلوية)؟`
+                ) : (
+                  `Compare the reading (${sample.ph}) with 7: is it below 7 (acidic) or above 7 (basic)?`
+                )}
               </div>
             )}
 

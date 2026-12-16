@@ -105,6 +105,7 @@ export function buildCurrentStudentRecord(params: {
   quizScore: number;
   gamePoints: number;
   tutorProgress: Progress;
+  lang?: Lang;
 }): StudentProgressRecord {
   const { labs: completedLabs, latestDate: latestLabDate } = readCompletedLabs();
   const meta = readStudentMeta();
@@ -126,7 +127,7 @@ export function buildCurrentStudentRecord(params: {
   return {
     version: 1,
     id,
-    name: cleanName || 'زائر (هذا الجهاز)',
+    name: cleanName || (params.lang === 'en' ? 'Guest (This Device)' : 'زائر (هذا الجهاز)'),
     lessonsDone: [...new Set(params.lessonsDone)],
     completedLabs,
     quizScore: params.quizScore,

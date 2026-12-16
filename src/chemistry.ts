@@ -1,6 +1,6 @@
 import {strongPH,neutralize} from "./labScience";
-export type Solution = {name:string;kind:"acid"|"base"|"neutral"; concentration:number; ph?:number};
-export const solutions:Solution[]=[{name:"حمض الهيدروكلوريك",kind:"acid",concentration:0.1},{name:"هيدروكسيد الصوديوم",kind:"base",concentration:0.1},{name:"ماء نقي",kind:"neutral",concentration:0,ph:7},{name:"حمض مخفف",kind:"acid",concentration:0.001},{name:"قاعدة مخففة",kind:"base",concentration:0.001}];
+export type Solution = {name:string;nameEn:string;kind:"acid"|"base"|"neutral"; concentration:number; ph?:number};
+export const solutions:Solution[]=[{name:"حمض الهيدروكلوريك",nameEn:"Hydrochloric Acid (HCl)",kind:"acid",concentration:0.1},{name:"هيدروكسيد الصوديوم",nameEn:"Sodium Hydroxide (NaOH)",kind:"base",concentration:0.1},{name:"ماء نقي",nameEn:"Pure Water (H₂O)",kind:"neutral",concentration:0,ph:7},{name:"حمض مخفف",nameEn:"Dilute Acid",kind:"acid",concentration:0.001},{name:"قاعدة مخففة",nameEn:"Dilute Base",kind:"base",concentration:0.001}];
 export const clamp=(n:number,a=0,b=14)=>Math.max(a,Math.min(b,n));
 export function phStrong(kind:"acid"|"base"|"neutral",c:number):number {if(kind==="neutral")return 7;if(!Number.isFinite(c)||c<0)throw new RangeError("تركيز غير صالح");return strongPH(kind==="acid"?c:-c);}
 export function mixStrong(ac:number,avMl:number,bc:number,bvMl:number):number {return neutralize(ac,avMl,bc,bvMl).ph;}

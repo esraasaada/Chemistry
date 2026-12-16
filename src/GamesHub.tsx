@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   ArrowRight,
   CheckCircle2,
   Droplets,
@@ -15,6 +16,8 @@ import {
 import { indicatorColor } from './chemistry';
 import { getAudioClipText } from './audioManifest';
 import { playAudioClip, stopAllSpeech } from './tutorVoice';
+import type { Lang } from './tutorScience';
+import { ChemText } from './chemFormat';
 import {
   EQUATION_ROUNDS,
   ESCAPE_LOCKS,
@@ -34,7 +37,13 @@ import './games.css';
 
 interface GameFeedback {
   ok: boolean;
-  text: string;
+  ar: string;
+  en: string;
+}
+
+interface GameSummaryCopy {
+  ar: string;
+  en: string;
 }
 
 interface GameAudioController {
@@ -42,14 +51,25 @@ interface GameAudioController {
   resetDedup: () => void;
 }
 
+function classLabel(cls: SolutionClass, lang: Lang): string {
+  if (lang === 'ar') return cls;
+  if (cls === 'حمضي') return 'Acidic';
+  if (cls === 'قاعدي') return 'Basic';
+  return 'Neutral';
+}
+
 function GameCoverCard({
   game,
+  lang,
   onSelect,
 }: {
   game: GameMeta;
+  lang: Lang;
   onSelect: (index: number) => void;
 }) {
   const [imgFailed, setImgFailed] = useState(false);
+  const isAr = lang === 'ar';
+  const title = isAr ? game.title : game.titleEn;
 
   return (
     <article
@@ -63,13 +83,13 @@ function GameCoverCard({
       }}
       tabIndex={0}
       role="button"
-      aria-label={`ابدأ لعبة ${game.title}`}
+      aria-label={isAr ? `ابدأ لعبة ${title}` : `Start ${title}`}
     >
       <div className="game-cover-media">
         {!imgFailed ? (
           <img
             src={getGameImageUrl(game.imageFile)}
-            alt={game.imageAlt}
+            alt={isAr ? game.imageAlt : game.imageAltEn}
             width={800}
             height={600}
             referrerPolicy="no-referrer"
@@ -82,9 +102,11 @@ function GameCoverCard({
         )}
       </div>
       <div className="game-cover-body">
-        <span className="game-meta-line">{game.metaText}</span>
-        <h2>{game.title}</h2>
-        <p>{game.subtitle}</p>
+        <span className="game-meta-line">{isAr ? game.metaText : game.metaTextEn}</span>
+        <h2>{title}</h2>
+        <p>
+          <ChemText text={isAr ? game.subtitle : game.subtitleEn} />
+        </p>
         <button
           type="button"
           className="primary game-start-btn"
@@ -93,7 +115,7 @@ function GameCoverCard({
             onSelect(game.index);
           }}
         >
-          ابدأ التحدي
+          {isAr ? 'ابدأ التحدي' : 'Start Challenge'}
         </button>
       </div>
     </article>
@@ -102,28 +124,40 @@ function GameCoverCard({
 
 export function GamesCatalog({
   totalPoints,
+  lang = 'ar',
   onOpenGame,
 }: {
   totalPoints: number;
+  lang?: Lang;
   onOpenGame: (index: number) => void;
 }) {
+  const isAr = lang === 'ar';
   return (
-    <section aria-label="الألعاب والتحديات التعليمية">
+    <section
+      dir={isAr ? 'rtl' : 'ltr'}
+      lang={lang}
+      aria-label={isAr ? 'الألعاب والتحديات التعليمية' : 'Educational Chemistry Games & Challenges'}
+    >
       <div className="games-hub-head">
         <div>
-          <span className="section-eyebrow">تعلّم باللعب والتفاعل</span>
-          <h1>تحديات عالم الكيمياء</h1>
+          <span className="section-eyebrow">
+            {isAr ? 'تعلّم باللعب والتفاعل' : 'Learn Through Play & Interaction'}
+          </span>
+          <h1>{isAr ? 'تحديات عالم الكيمياء' : 'Chemistry World Challenges'}</h1>
           <p>
-            اختر تحديًا من البطاقات التالية لتطبيق مفاهيم الرقم الهيدروجيني، وتصنيف المحاليل، والكواشف، ومعادلات
-            التعادل بأسلوب عملي تفاعلي.
+            {isAr
+              ? 'اختر تحديًا من البطاقات التالية لتطبيق مفاهيم الرقم الهيدروجيني، وتصنيف المحاليل، والكواشف، ومعادلات التعادل بأسلوب عملي تفاعلي.'
+              : 'Pick any challenge below to practice pH estimation, solution sorting, indicators, and neutralization equations interactively.'}
           </p>
         </div>
-        <div className="games-points-summary">مجموع نقاطك الحالي: {totalPoints} نقطة</div>
+        <div className="games-points-summary">
+          {isAr ? `مجموع نقاطك الحالي: ${totalPoints} نقطة` : `Current Total Score: ${totalPoints} pts`}
+        </div>
       </div>
 
       <div className="games-catalog-grid">
         {GAMES_META.map(game => (
-          <GameCoverCard key={game.id} game={game} onSelect={onOpenGame} />
+          <GameCoverCard key={game.id} game={game} lang={lang} onSelect={onOpenGame} />
         ))}
       </div>
     </section>
@@ -139,6 +173,7 @@ export interface GamePathwayProps {
 
 function GameEndSummary({
   title,
+  lang,
   sessionPoints,
   totalPoints,
   summaryText,
@@ -147,6 +182,7 @@ function GameEndSummary({
   onBack,
 }: {
   title: string;
+  lang: Lang;
   sessionPoints: number;
   totalPoints: number;
   summaryText: string;
@@ -154,13 +190,18 @@ function GameEndSummary({
   onReplay: () => void;
   onBack: () => void;
 }) {
+  const isAr = lang === 'ar';
   return (
     <div className="game-summary-card" role="status" aria-live="polite">
       <Trophy size={42} color="#0d9488" aria-hidden="true" />
-      <h2>أحسنت! أنهيت «{title}»</h2>
-      <p>{summaryText}</p>
+      <h2>{isAr ? `أحسنت! أنهيت «${title}»` : `Well Done! You Completed "${title}"`}</h2>
+      <p>
+        <ChemText text={summaryText} />
+      </p>
       <p className="games-points-summary">
-        نقاط هذه الجولة: +{sessionPoints} نقطة · إجمالي نقاطك في المنصة: {totalPoints} نقطة
+        {isAr
+          ? `نقاط هذه الجولة: +${sessionPoints} نقطة · إجمالي نقاطك في المنصة: ${totalPoints} نقطة`
+          : `Round Score: +${sessionPoints} pts · Platform Total: ${totalPoints} pts`}
       </p>
       <div className="game-summary-actions">
         {pathwayNext && (
@@ -170,14 +211,15 @@ function GameEndSummary({
         )}
         {pathwayNext && (
           <button type="button" onClick={pathwayNext.onReturnToLesson}>
-            <ArrowRight size={16} aria-hidden="true" /> العودة إلى الدرس
+            {isAr ? <ArrowRight size={16} aria-hidden="true" /> : <ArrowLeft size={16} aria-hidden="true" />}{' '}
+            {isAr ? 'العودة إلى الدرس' : 'Return to Lesson'}
           </button>
         )}
         <button type="button" className={pathwayNext ? '' : 'primary'} onClick={onReplay}>
-          <RotateCcw size={16} aria-hidden="true" /> أعد اللعب
+          <RotateCcw size={16} aria-hidden="true" /> {isAr ? 'أعد اللعب' : 'Play Again'}
         </button>
         <button type="button" onClick={onBack}>
-          العودة للألعاب
+          {isAr ? 'العودة للألعاب' : 'Back to Games'}
         </button>
       </div>
     </div>
@@ -186,16 +228,19 @@ function GameEndSummary({
 
 /* 1. pH Scale Challenge */
 function PhChallengeGame({
+  lang,
   onScore,
   onProgress,
   onComplete,
   audio,
 }: {
+  lang: Lang;
   onScore: (pts: number) => void;
   onProgress: (done: number) => void;
-  onComplete: (summary: string) => void;
+  onComplete: (summary: GameSummaryCopy) => void;
   audio: GameAudioController;
 }) {
+  const isAr = lang === 'ar';
   const [roundIdx, setRoundIdx] = useState(0);
   const [selectedPh, setSelectedPh] = useState(7);
   const [solvedCurrent, setSolvedCurrent] = useState(false);
@@ -212,7 +257,11 @@ function PhChallengeGame({
       setMissedAnim(false);
       onScore(10);
       onProgress(roundIdx + 1);
-      setFeedback({ ok: true, text: `ممتاز! ${round.explain} (+10 نقاط)` });
+      setFeedback({
+        ok: true,
+        ar: `ممتاز! ${round.explain} (+10 نقاط)`,
+        en: `Excellent! ${round.explainEn} (+10 pts)`,
+      });
       if (roundIdx === PH_ROUNDS.length - 1) {
         audio.playFeedback('encourage-complete');
       } else {
@@ -220,7 +269,11 @@ function PhChallengeGame({
       }
     } else {
       setMissedAnim(true);
-      setFeedback({ ok: false, text: `تلميح: ${round.hint}` });
+      setFeedback({
+        ok: false,
+        ar: `تلميح: ${round.hint}`,
+        en: `Hint: ${round.hintEn}`,
+      });
       audio.playFeedback('hint-ph', `ph-hint-${round.id}`);
     }
   }
@@ -228,7 +281,10 @@ function PhChallengeGame({
   function nextRound() {
     audio.resetDedup();
     if (roundIdx + 1 >= PH_ROUNDS.length) {
-      onComplete('تعرّفت بنجاح على قيم الرقم الهيدروجيني للحموض والقواعد والماء المتعادل.');
+      onComplete({
+        ar: 'تعرّفت بنجاح على قيم الرقم الهيدروجيني للحموض والقواعد والماء المتعادل.',
+        en: 'You accurately estimated pH values for acids, bases, and neutral water.',
+      });
       return;
     }
     setRoundIdx(r => r + 1);
@@ -241,9 +297,17 @@ function PhChallengeGame({
   return (
     <div className="game-stage-panel">
       <h2 className="game-stage-prompt">
-        الجولة {roundIdx + 1}: قدّر قيمة الرقم الهيدروجيني لمحلول «{round.sample}» ({round.formula})
+        <ChemText
+          text={
+            isAr
+              ? `الجولة ${roundIdx + 1}: قدّر قيمة الرقم الهيدروجيني لمحلول «${round.sample}» (${round.formula})`
+              : `Round ${roundIdx + 1}: Estimate the pH of "${round.sampleEn}" (${round.formulaEn})`
+          }
+        />
       </h2>
-      <p className="game-clue-line">{round.clue}</p>
+      <p className="game-clue-line">
+        <ChemText text={isAr ? round.clue : round.clueEn} />
+      </p>
 
       <div className="ph-game-grid">
         <div className="ph-beaker-box">
@@ -253,9 +317,15 @@ function PhChallengeGame({
               style={{ backgroundColor: indicatorColor(selectedPh, 'universal') }}
             />
           </div>
-          <div className="ph-beaker-readout">pH = {selectedPh}</div>
+          <div className="ph-beaker-readout" dir="ltr">
+            pH = {selectedPh}
+          </div>
           <small>
-            {selectedPh < 7 ? 'وسط حمضي' : selectedPh > 7 ? 'وسط قاعدي' : 'وسط متعادل'}
+            {selectedPh < 7
+              ? isAr ? 'وسط حمضي' : 'Acidic Medium'
+              : selectedPh > 7
+                ? isAr ? 'وسط قاعدي' : 'Basic Medium'
+                : isAr ? 'وسط متعادل' : 'Neutral Medium'}
           </small>
         </div>
 
@@ -274,14 +344,18 @@ function PhChallengeGame({
             max={14}
             step={1}
             value={selectedPh}
-            aria-label="اختيار قيمة الرقم الهيدروجيني من 0 إلى 14"
+            aria-label={isAr ? 'اختيار قيمة الرقم الهيدروجيني من 0 إلى 14' : 'Select pH value from 0 to 14'}
             onChange={e => {
               setSelectedPh(Number(e.target.value));
               setMissedAnim(false);
             }}
           />
 
-          <div className="ph-number-buttons" role="group" aria-label="أزرار مقياس الرقم الهيدروجيني">
+          <div
+            className="ph-number-buttons"
+            role="group"
+            aria-label={isAr ? 'أزرار مقياس الرقم الهيدروجيني' : 'pH scale buttons'}
+          >
             {Array.from({ length: 15 }, (_, n) => (
               <button
                 key={n}
@@ -308,11 +382,13 @@ function PhChallengeGame({
           <div className="step-audio-actions">
             {!solvedCurrent ? (
               <button type="button" className="primary" onClick={checkPh}>
-                تثبيت القراءة
+                {isAr ? 'تثبيت القراءة' : 'Lock Reading'}
               </button>
             ) : (
               <button type="button" className="primary" onClick={nextRound}>
-                {roundIdx + 1 === PH_ROUNDS.length ? 'عرض النتيجة النهائية' : 'الجولة التالية'}
+                {roundIdx + 1 === PH_ROUNDS.length
+                  ? isAr ? 'عرض النتيجة النهائية' : 'View Final Summary'
+                  : isAr ? 'الجولة التالية' : 'Next Round'}
               </button>
             )}
           </div>
@@ -321,7 +397,9 @@ function PhChallengeGame({
 
       {feedback && (
         <div className={`game-feedback-banner ${feedback.ok ? 'ok' : 'retry'}`} role="status">
-          <span>{feedback.text}</span>
+          <span>
+            <ChemText text={isAr ? feedback.ar : feedback.en} />
+          </span>
         </div>
       )}
     </div>
@@ -330,18 +408,21 @@ function PhChallengeGame({
 
 /* 2. Solution Sorting Game (Drag & Drop + Click/Tap) */
 function SolutionSortingGame({
+  lang,
   motionEnabled,
   onScore,
   onProgress,
   onComplete,
   audio,
 }: {
+  lang: Lang;
   motionEnabled: boolean;
   onScore: (pts: number) => void;
   onProgress: (done: number) => void;
-  onComplete: (summary: string) => void;
+  onComplete: (summary: GameSummaryCopy) => void;
   audio: GameAudioController;
 }) {
+  const isAr = lang === 'ar';
   const [cardIndex, setCardIndex] = useState(0);
   const [baskets, setBaskets] = useState<Record<SolutionClass, string[]>>({
     حمضي: [],
@@ -374,7 +455,11 @@ function SolutionSortingGame({
       onScore(10);
       const nextDone = cardIndex + 1;
       onProgress(nextDone);
-      setFeedback({ ok: true, text: `أحسنت! ${currentCard.name}: ${currentCard.reason} (+10 نقاط)` });
+      setFeedback({
+        ok: true,
+        ar: `أحسنت! ${currentCard.name}: ${currentCard.reason} (+10 نقاط)`,
+        en: `Great job! ${currentCard.nameEn}: ${currentCard.reasonEn} (+10 pts)`,
+      });
 
       if (nextDone >= SORT_CARDS.length) {
         audio.playFeedback('encourage-complete');
@@ -386,13 +471,16 @@ function SolutionSortingGame({
       timerRef.current = window.setTimeout(() => {
         setBaskets(prev => ({
           ...prev,
-          [target]: [...prev[target], currentCard.name],
+          [target]: [...prev[target], currentCard.id],
         }));
         setFlyTarget(null);
         setPulseBasket(null);
         audio.resetDedup();
         if (nextDone >= SORT_CARDS.length) {
-          onComplete('صنّفت جميع المحاليل اليومية والمخبرية بدقة إلى حمضية ومتعادلة وقاعدية.');
+          onComplete({
+            ar: 'صنّفت جميع المحاليل اليومية والمخبرية بدقة إلى حمضية ومتعادلة وقاعدية.',
+            en: 'You sorted all household and laboratory substances accurately into acidic, neutral, and basic.',
+          });
         } else {
           setCardIndex(nextDone);
         }
@@ -400,7 +488,11 @@ function SolutionSortingGame({
     } else {
       setShakeCard(true);
       window.setTimeout(() => setShakeCard(false), 260);
-      setFeedback({ ok: false, text: `تلميح: ${currentCard.hint}` });
+      setFeedback({
+        ok: false,
+        ar: `تلميح: ${currentCard.hint}`,
+        en: `Hint: ${currentCard.hintEn}`,
+      });
       audio.playFeedback('hint-ph', `sort-hint-${currentCard.id}`);
     }
   }
@@ -415,15 +507,33 @@ function SolutionSortingGame({
           : '';
 
   const basketConfig: { kind: SolutionClass; label: string; desc: string }[] = [
-    { kind: 'حمضي', label: 'سلة المحاليل الحمضية', desc: 'pH أقل من 7' },
-    { kind: 'متعادل', label: 'سلة المحاليل المتعادلة', desc: 'pH يساوي 7' },
-    { kind: 'قاعدي', label: 'سلة المحاليل القاعدية', desc: 'pH أكبر من 7' },
+    {
+      kind: 'حمضي',
+      label: isAr ? 'سلة المحاليل الحمضية' : 'Acidic Solutions Basket',
+      desc: isAr ? 'pH أقل من 7' : 'pH below 7',
+    },
+    {
+      kind: 'متعادل',
+      label: isAr ? 'سلة المحاليل المتعادلة' : 'Neutral Solutions Basket',
+      desc: isAr ? 'pH يساوي 7' : 'pH equals 7',
+    },
+    {
+      kind: 'قاعدي',
+      label: isAr ? 'سلة المحاليل القاعدية' : 'Basic Solutions Basket',
+      desc: isAr ? 'pH أكبر من 7' : 'pH above 7',
+    },
   ];
 
   return (
     <div className="game-stage-panel">
-      <h2 className="game-stage-prompt">اسحب بطاقة المادة أو انقر السلة المناسبة لها:</h2>
-      <p className="game-clue-line">البطاقة {Math.min(cardIndex + 1, SORT_CARDS.length)} من {SORT_CARDS.length}</p>
+      <h2 className="game-stage-prompt">
+        {isAr ? 'اسحب بطاقة المادة أو انقر السلة المناسبة لها:' : 'Drag the substance card or tap the matching basket:'}
+      </h2>
+      <p className="game-clue-line">
+        {isAr
+          ? `البطاقة ${Math.min(cardIndex + 1, SORT_CARDS.length)} من ${SORT_CARDS.length}`
+          : `Card ${Math.min(cardIndex + 1, SORT_CARDS.length)} of ${SORT_CARDS.length}`}
+      </p>
 
       <div className="sort-stage">
         {currentCard && (
@@ -435,13 +545,15 @@ function SolutionSortingGame({
                 e.dataTransfer.setData('text/plain', currentCard.id);
                 e.dataTransfer.effectAllowed = 'move';
               }}
-              aria-label={`بطاقة ${currentCard.name}`}
+              aria-label={isAr ? `بطاقة ${currentCard.name}` : `${currentCard.nameEn} card`}
             >
               <span className="sort-card-emoji" aria-hidden="true">
                 {currentCard.visualEmoji}
               </span>
-              <strong>{currentCard.name}</strong>
-              <small>{currentCard.formula}</small>
+              <strong>{isAr ? currentCard.name : currentCard.nameEn}</strong>
+              <small>
+                <ChemText text={isAr ? currentCard.formula : currentCard.formulaEn} />
+              </small>
             </div>
           </div>
         )}
@@ -466,11 +578,15 @@ function SolutionSortingGame({
               <strong>{b.label}</strong>
               <small>{b.desc}</small>
               <div className="sort-basket-items">
-                {baskets[b.kind].map(item => (
-                  <span key={item} className="sort-settled-chip">
-                    ✓ {item}
-                  </span>
-                ))}
+                {baskets[b.kind].map(cardId => {
+                  const found = SORT_CARDS.find(c => c.id === cardId);
+                  const displayName = found ? (isAr ? found.name : found.nameEn) : cardId;
+                  return (
+                    <span key={cardId} className="sort-settled-chip">
+                      ✓ {displayName}
+                    </span>
+                  );
+                })}
               </div>
             </button>
           ))}
@@ -479,7 +595,9 @@ function SolutionSortingGame({
 
       {feedback && (
         <div className={`game-feedback-banner ${feedback.ok ? 'ok' : 'retry'}`} role="status">
-          <span>{feedback.text}</span>
+          <span>
+            <ChemText text={isAr ? feedback.ar : feedback.en} />
+          </span>
         </div>
       )}
     </div>
@@ -488,6 +606,7 @@ function SolutionSortingGame({
 
 /* 3. Concept Matching Game */
 function ConceptMatchingGame({
+  lang,
   pairs = MATCH_PAIRS,
   motionEnabled,
   onScore,
@@ -495,13 +614,15 @@ function ConceptMatchingGame({
   onComplete,
   audio,
 }: {
+  lang: Lang;
   pairs?: MatchPair[];
   motionEnabled: boolean;
   onScore: (pts: number) => void;
   onProgress: (done: number) => void;
-  onComplete: (summary: string) => void;
+  onComplete: (summary: GameSummaryCopy) => void;
   audio: GameAudioController;
 }) {
+  const isAr = lang === 'ar';
   const shuffledDefs = useMemo(() => {
     const order = [2, 0, 4, 1, 3];
     return order.filter(i => i < pairs.length).map(i => pairs[i]);
@@ -528,7 +649,11 @@ function ConceptMatchingGame({
       onScore(10);
       onProgress(nextSolved.length);
       const pair = pairs.find(p => p.id === termId)!;
-      setFeedback({ ok: true, text: `تطابق صحيح: ${pair.term} ↔ ${pair.definition} (+10 نقاط)` });
+      setFeedback({
+        ok: true,
+        ar: `تطابق صحيح: ${pair.term} ↔ ${pair.definition} (+10 نقاط)`,
+        en: `Matched: ${pair.termEn} ↔ ${pair.definitionEn} (+10 pts)`,
+      });
 
       if (nextSolved.length >= pairs.length) {
         audio.playFeedback('encourage-complete');
@@ -543,13 +668,20 @@ function ConceptMatchingGame({
         setDockState('idle');
         audio.resetDedup();
         if (nextSolved.length >= pairs.length) {
-          onComplete('طابقت جميع المفاهيم الكيميائية وتفسيراتها العلمية بدقة.');
+          onComplete({
+            ar: 'طابقت جميع المفاهيم الكيميائية وتفسيراتها العلمية بدقة.',
+            en: 'You matched every chemistry concept with its scientific definition accurately.',
+          });
         }
       }, delay);
     } else {
       setDockState('mismatch');
       const termPair = pairs.find(p => p.id === termId);
-      setFeedback({ ok: false, text: `غير متطابق. تلميح: ${termPair?.hint || 'راجع تعريف المفهوم المختار.'}` });
+      setFeedback({
+        ok: false,
+        ar: `غير متطابق. تلميح: ${termPair?.hint || 'راجع تعريف المفهوم المختار.'}`,
+        en: `Not a match. Hint: ${termPair?.hintEn || 'Review the definition of the selected term.'}`,
+      });
       audio.playFeedback('hint-ph', `match-hint-${termId}-${defId}`);
       const delay = motionEnabled ? 380 : 60;
       timerRef.current = window.setTimeout(() => {
@@ -583,28 +715,43 @@ function ConceptMatchingGame({
 
   return (
     <div className="game-stage-panel">
-      <h2 className="game-stage-prompt">اختر بطاقة من المفاهيم وما يطابقها من التفسيرات:</h2>
+      <h2 className="game-stage-prompt">
+        {isAr ? 'اختر بطاقة من المفاهيم وما يطابقها من التفسيرات:' : 'Select a concept card and its matching explanation:'}
+      </h2>
 
       <div className="match-dock" aria-live="polite">
         <div
           className={`match-dock-slot ${activeTerm ? 'filled' : ''} ${dockState === 'matched' ? 'matched' : dockState === 'mismatch' ? 'mismatch' : ''}`}
         >
-          {activeTerm ? activeTerm.term : 'اختر المفهوم أولًا'}
+          {activeTerm ? (
+            <ChemText text={isAr ? activeTerm.term : activeTerm.termEn} />
+          ) : isAr ? (
+            'اختر المفهوم أولًا'
+          ) : (
+            'Pick a concept first'
+          )}
         </div>
         <span aria-hidden="true">↔</span>
         <div
           className={`match-dock-slot ${activeDef ? 'filled' : ''} ${dockState === 'matched' ? 'matched' : dockState === 'mismatch' ? 'mismatch' : ''}`}
         >
-          {activeDef ? activeDef.definition : 'اختر التفسير المطابق'}
+          {activeDef ? (
+            <ChemText text={isAr ? activeDef.definition : activeDef.definitionEn} />
+          ) : isAr ? (
+            'اختر التفسير المطابق'
+          ) : (
+            'Pick matching explanation'
+          )}
         </div>
       </div>
 
       <div className="match-columns">
         <div className="match-col">
-          <h3>المفاهيم والصيغ</h3>
+          <h3>{isAr ? 'المفاهيم والصيغ' : 'Concepts & Formulas'}</h3>
           {pairs.map(item => {
             const solved = solvedIds.includes(item.id);
             const selected = selectedTermId === item.id;
+            const label = isAr ? item.term : item.termEn;
             return (
               <button
                 key={item.id}
@@ -613,17 +760,18 @@ function ConceptMatchingGame({
                 className={`match-card-btn ${selected ? 'selected' : ''} ${solved ? 'solved' : ''}`}
                 onClick={() => pickTerm(item.id)}
               >
-                {solved ? `✓ ${item.term}` : item.term}
+                <ChemText text={solved ? `✓ ${label}` : label} />
               </button>
             );
           })}
         </div>
 
         <div className="match-col">
-          <h3>التفسيرات العلمية</h3>
+          <h3>{isAr ? 'التفسيرات العلمية' : 'Scientific Explanations'}</h3>
           {shuffledDefs.map(item => {
             const solved = solvedIds.includes(item.id);
             const selected = selectedDefId === item.id;
+            const label = isAr ? item.definition : item.definitionEn;
             return (
               <button
                 key={item.id}
@@ -632,7 +780,7 @@ function ConceptMatchingGame({
                 className={`match-card-btn ${selected ? 'selected' : ''} ${solved ? 'solved' : ''}`}
                 onClick={() => pickDef(item.id)}
               >
-                {solved ? `✓ ${item.definition}` : item.definition}
+                <ChemText text={solved ? `✓ ${label}` : label} />
               </button>
             );
           })}
@@ -641,7 +789,9 @@ function ConceptMatchingGame({
 
       {feedback && (
         <div className={`game-feedback-banner ${feedback.ok ? 'ok' : 'retry'}`} role="status">
-          <span>{feedback.text}</span>
+          <span>
+            <ChemText text={isAr ? feedback.ar : feedback.en} />
+          </span>
         </div>
       )}
     </div>
@@ -650,16 +800,19 @@ function ConceptMatchingGame({
 
 /* 4. Neutralization Equations Builder */
 function NeutralizationEquationsGame({
+  lang,
   onScore,
   onProgress,
   onComplete,
   audio,
 }: {
+  lang: Lang;
   onScore: (pts: number) => void;
   onProgress: (done: number) => void;
-  onComplete: (summary: string) => void;
+  onComplete: (summary: GameSummaryCopy) => void;
   audio: GameAudioController;
 }) {
+  const isAr = lang === 'ar';
   const [roundIdx, setRoundIdx] = useState(0);
   const [slots, setSlots] = useState<(string | null)[]>([null, null, null, null]);
   const [activeSlot, setActiveSlot] = useState(0);
@@ -668,7 +821,7 @@ function NeutralizationEquationsGame({
   const [feedback, setFeedback] = useState<GameFeedback | null>(null);
 
   const round = EQUATION_ROUNDS[roundIdx];
-  const slotLabels = ['الحمض', 'القاعدة', 'الملح', 'الماء'];
+  const slotLabels = isAr ? ['الحمض', 'القاعدة', 'الملح', 'الماء'] : ['Acid', 'Base', 'Salt', 'Water'];
 
   function placeTile(tile: string) {
     if (solved) return;
@@ -692,7 +845,11 @@ function NeutralizationEquationsGame({
   function checkEquation() {
     if (solved) return;
     if (slots.some(s => s === null)) {
-      setFeedback({ ok: false, text: 'أكمل جميع خانات المعادلة الأربع أولًا قبل الاختبار.' });
+      setFeedback({
+        ok: false,
+        ar: 'أكمل جميع خانات المعادلة الأربع أولًا قبل الاختبار.',
+        en: 'Fill all four equation slots before testing the reaction.',
+      });
       return;
     }
     const isExact = slots.every((val, i) => val === round.target[i]);
@@ -701,7 +858,11 @@ function NeutralizationEquationsGame({
       setWrongSlot(false);
       onScore(10);
       onProgress(roundIdx + 1);
-      setFeedback({ ok: true, text: `تفاعل مكتمل! ${round.summary} (+10 نقاط)` });
+      setFeedback({
+        ok: true,
+        ar: `تفاعل مكتمل! ${round.summary} (+10 نقاط)`,
+        en: `Reaction complete! ${round.summaryEn} (+10 pts)`,
+      });
       if (roundIdx === EQUATION_ROUNDS.length - 1) {
         audio.playFeedback('encourage-complete');
       } else {
@@ -709,7 +870,11 @@ function NeutralizationEquationsGame({
       }
     } else {
       setWrongSlot(true);
-      setFeedback({ ok: false, text: `تلميح: ${round.hint}` });
+      setFeedback({
+        ok: false,
+        ar: `تلميح: ${round.hint}`,
+        en: `Hint: ${round.hintEn}`,
+      });
       audio.playFeedback('hint-ph', `eq-hint-${round.id}`);
     }
   }
@@ -717,7 +882,10 @@ function NeutralizationEquationsGame({
   function nextRound() {
     audio.resetDedup();
     if (roundIdx + 1 >= EQUATION_ROUNDS.length) {
-      onComplete('أتممت بناء جميع معادلات التعادل بين الحموض والقواعد القوية بدقة.');
+      onComplete({
+        ar: 'أتممت بناء جميع معادلات التعادل بين الحموض والقواعد القوية بدقة.',
+        en: 'You built every strong acid–strong base neutralization equation accurately.',
+      });
       return;
     }
     setRoundIdx(r => r + 1);
@@ -730,14 +898,23 @@ function NeutralizationEquationsGame({
 
   return (
     <div className="game-stage-panel">
-      <h2 className="game-stage-prompt">{round.prompt}</h2>
-      <p className="game-clue-line">انقر الخانة ثم اختر الصيغة الكيميائية المناسبة من الأسفل (أو اسحب القطعة وأفلتها):</p>
+      <h2 className="game-stage-prompt">{isAr ? round.prompt : round.promptEn}</h2>
+      <p className="game-clue-line">
+        {isAr
+          ? 'انقر الخانة ثم اختر الصيغة الكيميائية المناسبة من الأسفل (أو اسحب القطعة وأفلتها):'
+          : 'Select a slot then tap a formula tile below (or drag and drop the tile):'}
+      </p>
 
       <div className={`eq-visual-flask ${solved ? 'reacted' : ''}`}>
-        <span>{solved ? '💧 تكوّن الماء وبلورات الملح بنجاح!' : '⚗️ الدورق ينتظر اكتمال المتفاعلات والنواتج'}</span>
+        <span>
+          {solved
+            ? isAr ? '💧 تكوّن الماء وبلورات الملح بنجاح!' : '💧 Water and salt crystals formed!'
+            : isAr ? '⚗️ الدورق ينتظر اكتمال المتفاعلات والنواتج' : '⚗️ Flask waiting for reactants and products'}
+        </span>
       </div>
 
-      <div className="eq-slots-row">
+      {/* Chemical equations always read Left-to-Right in both Arabic and English */}
+      <div className="eq-slots-row" dir="ltr">
         {slots.map((val, idx) => (
           <React.Fragment key={slotLabels[idx]}>
             {idx === 1 && <span aria-hidden="true">+</span>}
@@ -759,7 +936,7 @@ function NeutralizationEquationsGame({
                   setWrongSlot(false);
                 }
               }}
-              aria-label={`خانة ${slotLabels[idx]}: ${val || 'فارغة'}`}
+              aria-label={isAr ? `خانة ${slotLabels[idx]}: ${val || 'فارغة'}` : `${slotLabels[idx]} slot: ${val || 'empty'}`}
             >
               {val || slotLabels[idx]}
             </button>
@@ -767,7 +944,7 @@ function NeutralizationEquationsGame({
         ))}
       </div>
 
-      <div className="eq-tiles-bank" role="group" aria-label="القطع الكيميائية المتاحة">
+      <div className="eq-tiles-bank" dir="ltr" role="group" aria-label={isAr ? 'القطع الكيميائية المتاحة' : 'Available formula tiles'}>
         {round.tiles.map(tile => (
           <button
             key={tile}
@@ -785,18 +962,22 @@ function NeutralizationEquationsGame({
       <div className="step-audio-actions">
         {!solved ? (
           <button type="button" className="primary" onClick={checkEquation}>
-            اختبر التفاعل
+            {isAr ? 'اختبر التفاعل' : 'Test Reaction'}
           </button>
         ) : (
           <button type="button" className="primary" onClick={nextRound}>
-            {roundIdx + 1 === EQUATION_ROUNDS.length ? 'عرض النتيجة النهائية' : 'المعادلة التالية'}
+            {roundIdx + 1 === EQUATION_ROUNDS.length
+              ? isAr ? 'عرض النتيجة النهائية' : 'View Final Summary'
+              : isAr ? 'المعادلة التالية' : 'Next Equation'}
           </button>
         )}
       </div>
 
       {feedback && (
         <div className={`game-feedback-banner ${feedback.ok ? 'ok' : 'retry'}`} role="status">
-          <span>{feedback.text}</span>
+          <span>
+            <ChemText text={isAr ? feedback.ar : feedback.en} />
+          </span>
         </div>
       )}
     </div>
@@ -805,16 +986,19 @@ function NeutralizationEquationsGame({
 
 /* 5. Chemistry Escape Room */
 function EscapeRoomGame({
+  lang,
   onScore,
   onProgress,
   onComplete,
   audio,
 }: {
+  lang: Lang;
   onScore: (pts: number) => void;
   onProgress: (done: number) => void;
-  onComplete: (summary: string) => void;
+  onComplete: (summary: GameSummaryCopy) => void;
   audio: GameAudioController;
 }) {
+  const isAr = lang === 'ar';
   const [lockIdx, setLockIdx] = useState(0);
   const [unlockedCount, setUnlockedCount] = useState(0);
   const [pickedIdx, setPickedIdx] = useState<number | null>(null);
@@ -822,6 +1006,7 @@ function EscapeRoomGame({
   const [feedback, setFeedback] = useState<GameFeedback | null>(null);
 
   const lock = ESCAPE_LOCKS[lockIdx];
+  const lockOptions = isAr ? lock.options : lock.optionsEn;
 
   function chooseOption(idx: number) {
     if (solvedCurrent) return;
@@ -832,14 +1017,22 @@ function EscapeRoomGame({
       setUnlockedCount(nextUnlocked);
       onScore(10);
       onProgress(nextUnlocked);
-      setFeedback({ ok: true, text: `${lock.unlockedNote} (+10 نقاط)` });
+      setFeedback({
+        ok: true,
+        ar: `${lock.unlockedNote} (+10 نقاط)`,
+        en: `${lock.unlockedNoteEn} (+10 pts)`,
+      });
       if (nextUnlocked >= ESCAPE_LOCKS.length) {
         audio.playFeedback('encourage-complete');
       } else {
         audio.playFeedback('encourage-correct');
       }
     } else {
-      setFeedback({ ok: false, text: `تلميح سري: ${lock.hint}` });
+      setFeedback({
+        ok: false,
+        ar: `تلميح سري: ${lock.hint}`,
+        en: `Secret Hint: ${lock.hintEn}`,
+      });
       audio.playFeedback(lock.hintClip, `escape-${lock.id}`);
     }
   }
@@ -847,7 +1040,10 @@ function EscapeRoomGame({
   function advanceLock() {
     audio.resetDedup();
     if (lockIdx + 1 >= ESCAPE_LOCKS.length) {
-      onComplete('فككت جميع الأقفال الأربعة وفتحت باب المختبر بالمنطق الكيميائي!');
+      onComplete({
+        ar: 'فككت جميع الأقفال الأربعة وفتحت باب المختبر بالمنطق الكيميائي!',
+        en: 'You cracked all four locks and opened the laboratory door using chemical reasoning!',
+      });
       return;
     }
     setLockIdx(i => i + 1);
@@ -858,14 +1054,14 @@ function EscapeRoomGame({
 
   return (
     <div className="game-stage-panel">
-      <div className="escape-door-row" aria-label="حالة أقفال باب المختبر">
+      <div className="escape-door-row" aria-label={isAr ? 'حالة أقفال باب المختبر' : 'Laboratory door locks status'}>
         {ESCAPE_LOCKS.map((item, i) => {
           const isOpen = i < unlockedCount;
           const isCurr = i === lockIdx && !isOpen;
           return (
             <div key={item.id} className={`escape-lock-box ${isOpen ? 'unlocked' : ''} ${isCurr ? 'current' : ''}`}>
               {isOpen ? <LockOpen size={22} aria-hidden="true" /> : <Lock size={22} aria-hidden="true" />}
-              <span>قفل {i + 1}</span>
+              <span>{isAr ? `قفل ${i + 1}` : `Lock ${i + 1}`}</span>
             </div>
           );
         })}
@@ -873,14 +1069,16 @@ function EscapeRoomGame({
 
       <h2 className="game-stage-prompt">
         <KeyRound size={20} aria-hidden="true" style={{ verticalAlign: 'middle', marginInlineEnd: 6 }} />
-        {lock.lockTitle}
+        {isAr ? lock.lockTitle : lock.lockTitleEn}
       </h2>
-      <p className="game-clue-line">{lock.clue}</p>
+      <p className="game-clue-line">
+        <ChemText text={isAr ? lock.clue : lock.clueEn} />
+      </p>
 
       <div className="escape-options-list">
-        {lock.options.map((opt, idx) => (
+        {lockOptions.map((opt, idx) => (
           <button
-            key={opt}
+            key={idx}
             type="button"
             className={`escape-option-btn ${
               solvedCurrent && idx === lock.correctIndex
@@ -891,7 +1089,7 @@ function EscapeRoomGame({
             }`}
             onClick={() => chooseOption(idx)}
           >
-            {opt}
+            <ChemText text={opt} />
           </button>
         ))}
       </div>
@@ -899,14 +1097,18 @@ function EscapeRoomGame({
       {solvedCurrent && (
         <div className="step-audio-actions" style={{ marginTop: 16 }}>
           <button type="button" className="primary" onClick={advanceLock}>
-            {lockIdx + 1 === ESCAPE_LOCKS.length ? 'افتح باب المختبر وأنهِ التحدي' : 'انتقل للقفل التالي'}
+            {lockIdx + 1 === ESCAPE_LOCKS.length
+              ? isAr ? 'افتح باب المختبر وأنهِ التحدي' : 'Open Lab Door & Finish'
+              : isAr ? 'انتقل للقفل التالي' : 'Next Lock'}
           </button>
         </div>
       )}
 
       {feedback && (
         <div className={`game-feedback-banner ${feedback.ok ? 'ok' : 'retry'}`} role="status">
-          <span>{feedback.text}</span>
+          <span>
+            <ChemText text={isAr ? feedback.ar : feedback.en} />
+          </span>
         </div>
       )}
     </div>
@@ -915,18 +1117,21 @@ function EscapeRoomGame({
 
 /* 6. Lab Indicators & Dropper Challenge */
 function LabIndicatorsGame({
+  lang,
   motionEnabled,
   onScore,
   onProgress,
   onComplete,
   audio,
 }: {
+  lang: Lang;
   motionEnabled: boolean;
   onScore: (pts: number) => void;
   onProgress: (done: number) => void;
-  onComplete: (summary: string) => void;
+  onComplete: (summary: GameSummaryCopy) => void;
   audio: GameAudioController;
 }) {
+  const isAr = lang === 'ar';
   const [roundIdx, setRoundIdx] = useState(0);
   const [indicator, setIndicator] = useState<IndicatorKind>('litmus');
   const [dropped, setDropped] = useState(false);
@@ -955,21 +1160,33 @@ function LabIndicatorsGame({
   function classify(choice: SolutionClass) {
     if (solved) return;
     if (!dropped) {
-      setFeedback({ ok: false, text: 'أضف قطرة الكاشف إلى الكأس أولًا لملاحظة تغيّر اللون.' });
+      setFeedback({
+        ok: false,
+        ar: 'أضف قطرة الكاشف إلى الكأس أولًا لملاحظة تغيّر اللون.',
+        en: 'Add an indicator drop to the beaker first to observe the color change.',
+      });
       return;
     }
     if (choice === round.expectedClass) {
       setSolved(true);
       onScore(10);
       onProgress(roundIdx + 1);
-      setFeedback({ ok: true, text: `إجابة صحيحة! ${round.explain} (+10 نقاط)` });
+      setFeedback({
+        ok: true,
+        ar: `إجابة صحيحة! ${round.explain} (+10 نقاط)`,
+        en: `Correct! ${round.explainEn} (+10 pts)`,
+      });
       if (roundIdx === INDICATOR_ROUNDS.length - 1) {
         audio.playFeedback('encourage-complete');
       } else {
         audio.playFeedback('encourage-correct');
       }
     } else {
-      setFeedback({ ok: false, text: `تلميح: ${round.hint}` });
+      setFeedback({
+        ok: false,
+        ar: `تلميح: ${round.hint}`,
+        en: `Hint: ${round.hintEn}`,
+      });
       audio.playFeedback('hint-ph', `ind-hint-${round.id}`);
     }
   }
@@ -977,7 +1194,10 @@ function LabIndicatorsGame({
   function nextRound() {
     audio.resetDedup();
     if (roundIdx + 1 >= INDICATOR_ROUNDS.length) {
-      onComplete('اختبرت جميع العينات المجهولة بالكواشف وحددت طبيعتها بدقة عالية.');
+      onComplete({
+        ar: 'اختبرت جميع العينات المجهولة بالكواشف وحددت طبيعتها بدقة عالية.',
+        en: 'You tested every unknown sample with indicators and classified all of them accurately.',
+      });
       return;
     }
     setRoundIdx(r => r + 1);
@@ -988,21 +1208,25 @@ function LabIndicatorsGame({
   }
 
   const indicatorLabels: { id: IndicatorKind; name: string }[] = [
-    { id: 'litmus', name: 'تباع الشمس' },
-    { id: 'phenolphthalein', name: 'الفينولفثالين' },
-    { id: 'universal', name: 'الكاشف العام' },
+    { id: 'litmus', name: isAr ? 'تباع الشمس' : 'Litmus' },
+    { id: 'phenolphthalein', name: isAr ? 'الفينولفثالين' : 'Phenolphthalein' },
+    { id: 'universal', name: isAr ? 'الكاشف العام' : 'Universal Indicator' },
   ];
+
+  const activeIndicatorName = indicatorLabels.find(x => x.id === indicator)?.name || '';
 
   return (
     <div className="game-stage-panel">
       <h2 className="game-stage-prompt">
-        اختبار {round.sampleLabel}: اختر الكاشف، أضف قطرة، ثم حدّد نوع المحلول
+        {isAr
+          ? `اختبار ${round.sampleLabel}: اختر الكاشف، أضف قطرة، ثم حدّد نوع المحلول`
+          : `Testing ${round.sampleLabelEn}: pick an indicator, add a drop, then classify the solution`}
       </h2>
 
       <div className="ind-bench-grid">
         <div className="ind-beaker-stage">
           <button type="button" className="primary ind-dropper-btn" onClick={addDrop}>
-            <Droplets size={16} aria-hidden="true" /> أضف قطرة كاشف
+            <Droplets size={16} aria-hidden="true" /> {isAr ? 'أضف قطرة كاشف' : 'Add Indicator Drop'}
           </button>
           {dropAnimating && (
             <span
@@ -1011,14 +1235,17 @@ function LabIndicatorsGame({
               aria-hidden="true"
             />
           )}
-          <div className="ind-glass-beaker" aria-label="كأس العينة المجهولة">
+          <div
+            className="ind-glass-beaker"
+            aria-label={isAr ? 'كأس العينة المجهولة' : 'Unknown sample beaker'}
+          >
             <div className="ind-solution-fill" style={{ backgroundColor: liquidColor }} />
           </div>
         </div>
 
         <div className="ind-controls-col">
           <div>
-            <strong>1. اختر الكاشف:</strong>
+            <strong>{isAr ? '1. اختر الكاشف:' : '1. Choose Indicator:'}</strong>
             <div className="ind-selector-row" style={{ marginTop: 8 }}>
               {indicatorLabels.map(ind => (
                 <button
@@ -1040,31 +1267,40 @@ function LabIndicatorsGame({
 
           <p className="game-clue-line" style={{ margin: 0 }}>
             {dropped
-              ? `تمت إضافة قطرة من كاشف ${indicatorLabels.find(x => x.id === indicator)?.name}. لاحظ لون المحلول الآن.`
-              : 'المحلول شفاف حاليًا — اضغط على «أضف قطرة كاشف» لرؤية التفاعل اللوني.'}
+              ? isAr
+                ? `تمت إضافة قطرة من كاشف ${activeIndicatorName}. لاحظ لون المحلول الآن.`
+                : `A drop of ${activeIndicatorName} was added. Observe the solution color now.`
+              : isAr
+                ? 'المحلول شفاف حاليًا — اضغط على «أضف قطرة كاشف» لرؤية التفاعل اللوني.'
+                : 'The sample is clear — click "Add Indicator Drop" to observe the color shift.'}
           </p>
 
           <div>
-            <strong>2. حدّد نوع المحلول المجهول:</strong>
+            <strong>{isAr ? '2. حدّد نوع المحلول المجهول:' : '2. Classify the Unknown Solution:'}</strong>
             <div className="ind-answer-row" style={{ marginTop: 8 }}>
-              {(['حمضي', 'متعادل', 'قاعدي'] as SolutionClass[]).map(cls => (
-                <button
-                  key={cls}
-                  type="button"
-                  className={solved && cls === round.expectedClass ? 'primary' : ''}
-                  disabled={solved}
-                  onClick={() => classify(cls)}
-                >
-                  {solved && cls === round.expectedClass ? `✓ ${cls}` : cls}
-                </button>
-              ))}
+              {(['حمضي', 'متعادل', 'قاعدي'] as SolutionClass[]).map(cls => {
+                const displayCls = classLabel(cls, lang);
+                return (
+                  <button
+                    key={cls}
+                    type="button"
+                    className={solved && cls === round.expectedClass ? 'primary' : ''}
+                    disabled={solved}
+                    onClick={() => classify(cls)}
+                  >
+                    {solved && cls === round.expectedClass ? `✓ ${displayCls}` : displayCls}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
           {solved && (
             <div>
               <button type="button" className="primary" onClick={nextRound}>
-                {roundIdx + 1 === INDICATOR_ROUNDS.length ? 'عرض النتيجة النهائية' : 'العينة التالية'}
+                {roundIdx + 1 === INDICATOR_ROUNDS.length
+                  ? isAr ? 'عرض النتيجة النهائية' : 'View Final Summary'
+                  : isAr ? 'العينة التالية' : 'Next Sample'}
               </button>
             </div>
           )}
@@ -1073,7 +1309,9 @@ function LabIndicatorsGame({
 
       {feedback && (
         <div className={`game-feedback-banner ${feedback.ok ? 'ok' : 'retry'}`} role="status">
-          <span>{feedback.text}</span>
+          <span>
+            <ChemText text={isAr ? feedback.ar : feedback.en} />
+          </span>
         </div>
       )}
     </div>
@@ -1082,6 +1320,7 @@ function LabIndicatorsGame({
 
 export function ActiveGameView({
   gameIndex,
+  lang = 'ar',
   variant = 'default',
   totalPoints,
   motionEnabled,
@@ -1091,6 +1330,7 @@ export function ActiveGameView({
   onBack,
 }: {
   gameIndex: number;
+  lang?: Lang;
   variant?: 'default' | 'theories';
   totalPoints: number;
   motionEnabled: boolean;
@@ -1099,13 +1339,21 @@ export function ActiveGameView({
   onCompleteGame?: () => void;
   onBack: () => void;
 }) {
+  const isAr = lang === 'ar';
   const meta = GAMES_META[gameIndex] || GAMES_META[0];
   const activeTitle =
-    gameIndex === 2 && variant === 'theories' ? 'مطابقة المفاهيم: نظريات الحموض والقواعد' : meta.title;
+    gameIndex === 2 && variant === 'theories'
+      ? isAr
+        ? 'مطابقة المفاهيم: نظريات الحموض والقواعد'
+        : 'Concept Matching: Acid–Base Theories'
+      : isAr
+        ? meta.title
+        : meta.titleEn;
+
   const [sessionId, setSessionId] = useState(0);
   const [doneSteps, setDoneSteps] = useState(0);
   const [sessionPoints, setSessionPoints] = useState(0);
-  const [finishedSummary, setFinishedSummary] = useState<string | null>(null);
+  const [finishedSummary, setFinishedSummary] = useState<GameSummaryCopy | null>(null);
   const [muted, setMuted] = useState(false);
   const playedKeysRef = useRef<Set<string>>(new Set());
 
@@ -1114,7 +1362,7 @@ export function ActiveGameView({
     return () => {
       stopAllSpeech();
     };
-  }, [gameIndex, variant, sessionId]);
+  }, [gameIndex, variant, sessionId, lang]);
 
   const audioController: GameAudioController = useMemo(
     () => ({
@@ -1124,17 +1372,17 @@ export function ActiveGameView({
           if (playedKeysRef.current.has(dedupKey)) return;
           playedKeysRef.current.add(dedupKey);
         }
-        playAudioClip(clipId, 'ar', 1, {
-          id: `game-${meta.id}-${clipId}`,
+        playAudioClip(clipId, lang, 1, {
+          id: `game-${meta.id}-${clipId}-${lang}`,
           playbackRate: 1,
-          fallbackText: getAudioClipText(clipId, 'ar'),
+          fallbackText: getAudioClipText(clipId, lang),
         });
       },
       resetDedup: () => {
         playedKeysRef.current.clear();
       },
     }),
-    [muted, meta.id],
+    [muted, meta.id, lang],
   );
 
   function handleScore(pts: number) {
@@ -1142,7 +1390,7 @@ export function ActiveGameView({
     onAddPoints(pts);
   }
 
-  function handleGameFinish(summary: string) {
+  function handleGameFinish(summary: GameSummaryCopy) {
     setFinishedSummary(summary);
     onCompleteGame?.();
   }
@@ -1159,12 +1407,12 @@ export function ActiveGameView({
   const pct = Math.min(100, Math.round((doneSteps / meta.stepsCount) * 100));
 
   return (
-    <section className="active-game-shell" aria-label={activeTitle}>
+    <section className="active-game-shell" dir={isAr ? 'rtl' : 'ltr'} lang={lang} aria-label={activeTitle}>
       <div className="game-topbar">
         <div className="game-topbar-title">
           <img
             src={getGameImageUrl(meta.imageFile)}
-            alt={meta.imageAlt}
+            alt={isAr ? meta.imageAlt : meta.imageAltEn}
             className="game-topbar-thumb"
             referrerPolicy="no-referrer"
           />
@@ -1172,7 +1420,9 @@ export function ActiveGameView({
             <h1>{activeTitle}</h1>
             <div className="game-topbar-sub">
               {pathwayNext ? `${pathwayNext.lessonTitle} · ` : ''}
-              نقاط هذه الجولة: {sessionPoints} · مجموع نقاطك: {totalPoints}
+              {isAr
+                ? `نقاط هذه الجولة: ${sessionPoints} · مجموع نقاطك: ${totalPoints}`
+                : `Round Score: ${sessionPoints} · Total Points: ${totalPoints}`}
             </div>
           </div>
         </div>
@@ -1188,10 +1438,10 @@ export function ActiveGameView({
             }}
           >
             {muted ? <VolumeX size={16} aria-hidden="true" /> : <Volume2 size={16} aria-hidden="true" />}
-            {muted ? 'تشغيل الصوت' : 'كتم الصوت'}
+            {muted ? (isAr ? 'تشغيل الصوت' : 'Unmute') : (isAr ? 'كتم الصوت' : 'Mute')}
           </button>
           <button type="button" onClick={handleReplay}>
-            <RotateCcw size={15} aria-hidden="true" /> أعد اللعب
+            <RotateCcw size={15} aria-hidden="true" /> {isAr ? 'أعد اللعب' : 'Replay'}
           </button>
           {pathwayNext && (
             <button
@@ -1201,7 +1451,8 @@ export function ActiveGameView({
                 pathwayNext.onReturnToLesson();
               }}
             >
-              <ArrowRight size={15} aria-hidden="true" /> العودة إلى الدرس
+              {isAr ? <ArrowRight size={15} aria-hidden="true" /> : <ArrowLeft size={15} aria-hidden="true" />}{' '}
+              {isAr ? 'العودة إلى الدرس' : 'Return to Lesson'}
             </button>
           )}
           <button
@@ -1211,7 +1462,7 @@ export function ActiveGameView({
               onBack();
             }}
           >
-            العودة للألعاب
+            {isAr ? 'العودة للألعاب' : 'Back to Games'}
           </button>
         </div>
       </div>
@@ -1220,7 +1471,7 @@ export function ActiveGameView({
         <div className="game-progress-meta">
           <span>
             <CheckCircle2 size={15} aria-hidden="true" style={{ verticalAlign: 'middle', marginInlineEnd: 6 }} />
-            تقدّمك: {doneSteps} من {meta.stepsCount}
+            {isAr ? `تقدّمك: ${doneSteps} من ${meta.stepsCount}` : `Progress: ${doneSteps} of ${meta.stepsCount}`}
           </span>
           <span>
             <Sparkles size={15} aria-hidden="true" style={{ verticalAlign: 'middle', marginInlineEnd: 5 }} />
@@ -1235,9 +1486,10 @@ export function ActiveGameView({
       {finishedSummary ? (
         <GameEndSummary
           title={activeTitle}
+          lang={lang}
           sessionPoints={sessionPoints}
           totalPoints={totalPoints}
-          summaryText={finishedSummary}
+          summaryText={isAr ? finishedSummary.ar : finishedSummary.en}
           pathwayNext={
             pathwayNext
               ? {
@@ -1263,6 +1515,7 @@ export function ActiveGameView({
         <React.Fragment key={`${meta.id}-${variant}-${sessionId}`}>
           {meta.index === 0 && (
             <PhChallengeGame
+              lang={lang}
               onScore={handleScore}
               onProgress={setDoneSteps}
               onComplete={handleGameFinish}
@@ -1271,6 +1524,7 @@ export function ActiveGameView({
           )}
           {meta.index === 1 && (
             <SolutionSortingGame
+              lang={lang}
               motionEnabled={motionEnabled}
               onScore={handleScore}
               onProgress={setDoneSteps}
@@ -1280,6 +1534,7 @@ export function ActiveGameView({
           )}
           {meta.index === 2 && (
             <ConceptMatchingGame
+              lang={lang}
               pairs={variant === 'theories' ? MATCH_PAIRS_THEORIES : MATCH_PAIRS}
               motionEnabled={motionEnabled}
               onScore={handleScore}
@@ -1290,6 +1545,7 @@ export function ActiveGameView({
           )}
           {meta.index === 3 && (
             <NeutralizationEquationsGame
+              lang={lang}
               onScore={handleScore}
               onProgress={setDoneSteps}
               onComplete={handleGameFinish}
@@ -1298,6 +1554,7 @@ export function ActiveGameView({
           )}
           {meta.index === 4 && (
             <EscapeRoomGame
+              lang={lang}
               onScore={handleScore}
               onProgress={setDoneSteps}
               onComplete={handleGameFinish}
@@ -1306,6 +1563,7 @@ export function ActiveGameView({
           )}
           {meta.index === 5 && (
             <LabIndicatorsGame
+              lang={lang}
               motionEnabled={motionEnabled}
               onScore={handleScore}
               onProgress={setDoneSteps}

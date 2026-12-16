@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { getArabicVoices, pickArabicVoice, prepareArabicSpeech, splitSpeechChunks } from './tutorVoice';
+import {
+  getArabicVoices,
+  getEnglishVoices,
+  pickArabicVoice,
+  pickEnglishVoice,
+  prepareArabicSpeech,
+  prepareEnglishSpeech,
+  splitSpeechChunks,
+} from './tutorVoice';
 
 describe('prepareArabicSpeech', () => {
   it('converts common chemical formulas and ions into Arabic names', () => {
@@ -42,5 +50,18 @@ describe('prepareArabicSpeech', () => {
     ];
     expect(pickArabicVoice(mixed)?.lang).toBe('ar_SA');
     expect(getArabicVoices(mixed)).toHaveLength(2);
+    expect(pickEnglishVoice(mixed)?.lang).toBe('en-US');
+    expect(getEnglishVoices(mixed)).toHaveLength(1);
+  });
+
+  it('prepares English chemical formulas and equations cleanly for speech synthesis', () => {
+    const spoken = prepareEnglishSpeech('H₃O⁺ + OH⁻ → 2 H₂O at 25°C, 0.1 mol/L, 25 mL');
+    expect(spoken).toContain('hydronium ion');
+    expect(spoken).toContain('hydroxide ion');
+    expect(spoken).toContain('yields');
+    expect(spoken).toContain('water');
+    expect(spoken).toContain('25 degrees Celsius');
+    expect(spoken).toContain('moles per liter');
+    expect(spoken).toContain('milliliters');
   });
 });

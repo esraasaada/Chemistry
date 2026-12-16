@@ -48,4 +48,18 @@ describe('gamesData', () => {
     expect(indicatorColor(11.5, 'phenolphthalein')).toBe('#ec4899');
     expect(indicatorColor(1.8, 'litmus')).toBe('#ef4444');
   });
+
+  it('provides English copy across all 6 games and round datasets', () => {
+    expect(GAMES_META.every(g => g.titleEn.length > 3 && g.subtitleEn.length > 3 && g.metaTextEn.length > 3)).toBe(true);
+    expect(PH_ROUNDS.every(r => r.sampleEn.length > 2 && r.clueEn.length > 3 && r.explainEn.length > 3)).toBe(true);
+    expect(SORT_CARDS.every(c => c.nameEn.length > 2 && c.reasonEn.length > 3)).toBe(true);
+    expect(MATCH_PAIRS.every(m => m.termEn.length > 2 && m.definitionEn.length > 3)).toBe(true);
+    expect(EQUATION_ROUNDS.every(eq => eq.promptEn.length > 3 && eq.summaryEn.length > 3)).toBe(true);
+    expect(
+      ESCAPE_LOCKS.every(
+        l => l.lockTitleEn.length > 2 && l.optionsEn.length === l.options.length && l.unlockedNoteEn.length > 3,
+      ),
+    ).toBe(true);
+    expect(INDICATOR_ROUNDS.every(i => i.sampleLabelEn.length > 2 && i.hintEn.length > 3 && i.explainEn.length > 3)).toBe(true);
+  });
 });

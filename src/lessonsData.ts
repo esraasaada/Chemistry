@@ -1,3 +1,6 @@
+import type { Lang } from './tutorScience';
+import { LESSON_BOOKS_EN } from './lessonsDataEn';
+
 export type LessonPageKind = 'cover' | 'core' | 'mechanism' | 'example' | 'summary';
 
 export type LessonDiagramId =
@@ -1321,5 +1324,14 @@ export function markPathwayStepDone(lessonIndex: number, stepIndex: number): Rec
     }
   }
   return next;
+}
+
+export function getLocalizedLessonBook(index: number, lang: Lang = 'ar'): LessonBookSpec {
+  const list = lang === 'en' ? LESSON_BOOKS_EN : LESSON_BOOKS;
+  return list[index] ?? list[0];
+}
+
+export function getAllLocalizedLessonBooks(lang: Lang = 'ar'): LessonBookSpec[] {
+  return lang === 'en' ? LESSON_BOOKS_EN : LESSON_BOOKS;
 }
 

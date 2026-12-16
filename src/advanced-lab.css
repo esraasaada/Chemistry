@@ -497,6 +497,10 @@
   direction: ltr;
   text-align: right;
 }
+[dir='ltr'] .advanced-lab input[type='number'],
+[dir='ltr'] .advanced-lab input.lab-decimal-input {
+  text-align: left;
+}
 
 .advanced-lab .lab-toggle {
   flex-direction: row;

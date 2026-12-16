@@ -19,7 +19,8 @@ import {
   type QuizHotspot,
   type QuizQuestionSpec,
 } from './quizData';
-import { LESSON_BOOKS } from './lessonsData';
+import { getLocalizedLessonBook } from './lessonsData';
+import { ChemText } from './chemFormat';
 import type { Lang } from './tutorScience';
 import { playAudioClip, stopAllSpeech } from './tutorVoice';
 import './quiz.css';
@@ -405,7 +406,7 @@ export function QuizView({
 }: QuizViewProps) {
   const isAr = lang === 'ar';
   const isFocused = typeof focusedLessonIndex === 'number' && Boolean(LESSON_FOCUS_QUIZZES[focusedLessonIndex]);
-  const focusedBook = isFocused ? LESSON_BOOKS[focusedLessonIndex!] : null;
+  const focusedBook = isFocused ? getLocalizedLessonBook(focusedLessonIndex!, lang) : null;
   const questionList = isFocused ? LESSON_FOCUS_QUIZZES[focusedLessonIndex!] : QUIZ_QUESTIONS;
 
   const [mode, setMode] = useState<QuizMode>('practice');
@@ -815,7 +816,7 @@ export function QuizView({
             </div>
 
             <h2 className="quiz-question-title">
-              {currentIdx + 1}. {isAr ? q.promptAr : q.promptEn}
+              {currentIdx + 1}. <ChemText text={isAr ? q.promptAr : q.promptEn} />
             </h2>
 
             <div className="quiz-options-list" role="radiogroup" aria-label={isAr ? q.promptAr : q.promptEn}>
@@ -839,7 +840,9 @@ export function QuizView({
                     className={`quiz-option-btn${stateClass}`}
                     onClick={() => handleOptionSelect(origIdx)}
                   >
-                    <span>{label}</span>
+                    <span>
+                      <ChemText text={label} />
+                    </span>
                     {effectiveMode === 'practice' && isSelected && origIdx === q.correctIndex && (
                       <CheckCircle2 size={18} aria-hidden="true" />
                     )}
@@ -855,13 +858,13 @@ export function QuizView({
             {practiceIsCorrect && (
               <div className="quiz-feedback-box ok" role="status">
                 <Sparkles size={16} style={{ verticalAlign: 'middle', marginInlineEnd: 6 }} aria-hidden="true" />
-                {isAr ? `أحسنت! ${q.explainAr}` : `Great job! ${q.explainEn}`}
+                <ChemText text={isAr ? `أحسنت! ${q.explainAr}` : `Great job! ${q.explainEn}`} />
               </div>
             )}
 
             {practiceIsWrong && (
               <div className="quiz-feedback-box retry" role="status">
-                {isAr ? `تلميح: ${q.hintAr}` : `Hint: ${q.hintEn}`}
+                <ChemText text={isAr ? `تلميح: ${q.hintAr}` : `Hint: ${q.hintEn}`} />
               </div>
             )}
 
@@ -1052,18 +1055,20 @@ export function QuizResultsView({ lang, onLangChange, answers, score, onRetake }
 
               <div className="quiz-result-body">
                 <h3>
-                  {idx + 1}. {isAr ? q.promptAr : q.promptEn}
+                  {idx + 1}. <ChemText text={isAr ? q.promptAr : q.promptEn} />
                 </h3>
                 <p>
-                  <strong>{isAr ? 'إجابتك:' : 'Your answer:'}</strong> {userLabel} {isOk ? '✓' : '✗'}
+                  <strong>{isAr ? 'إجابتك:' : 'Your answer:'}</strong> <ChemText text={userLabel} /> {isOk ? '✓' : '✗'}
                   {!isOk && (
                     <>
                       {' · '}
-                      <strong>{isAr ? 'الإجابة الصحيحة:' : 'Correct answer:'}</strong> {rightLabel}
+                      <strong>{isAr ? 'الإجابة الصحيحة:' : 'Correct answer:'}</strong> <ChemText text={rightLabel} />
                     </>
                   )}
                 </p>
-                <p className="quiz-result-explain">{isAr ? q.explainAr : q.explainEn}</p>
+                <p className="quiz-result-explain">
+                  <ChemText text={isAr ? q.explainAr : q.explainEn} />
+                </p>
               </div>
             </article>
           );

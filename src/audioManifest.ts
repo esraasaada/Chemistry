@@ -364,6 +364,16 @@ export function getAudioClipText(clipId: string, lang: Lang): string {
   return lang === 'ar' ? spec.arText : spec.enText;
 }
 
+export function getWelcomeAudioUrl(lang: Lang): string {
+  return `${audioBaseUrl()}${lang === 'ar' ? 'welcome-ar.mp3' : 'welcome-en.mp3'}`;
+}
+
+export function getWelcomeAudioText(lang: Lang): string {
+  return lang === 'ar'
+    ? 'أهلًا بكم يا أبطال الكيمياء! في «عالم الحموض والقواعد»، ستجرّبون بأنفسكم وتكتشفون كيف تساعدنا الكيمياء على فهم ما يحدث حولنا.'
+    : 'Welcome, chemistry champions! In World of Acids & Bases, you will experiment hands-on and discover how chemistry explains the world around us.';
+}
+
 export function listAllAudioClips(): AudioClipSpec[] {
   return Object.values(AUDIO_CLIPS);
 }
